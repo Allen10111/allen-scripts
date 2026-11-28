@@ -1,2 +1,2 @@
--- Set after deploying services/presence. Keep empty until hosting is ready.
-return {Endpoint=""}
+-- Shared presence service deployed to Cloudflare Workers.
+return {Endpoint="https://allen-script-users.presence-service.workers.dev"}
