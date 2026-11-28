@@ -136,6 +136,23 @@ return function(app,gameName,providedLibrary)
  else
   section("Live","Diagnostics"):AddStat({Name="Status",Get=function()return tostring(app.FeatureStatus.Error or app.NavStatus or "Ready")end})
  end
+    -- Shared opt-in Script Users tab; loaded for every supported game UI.
+    do
+        local closed=false
+        library:OnUnload(function()closed=true end)
+        task.spawn(function()
+            local ok,err=pcall(function()
+                local code=game:HttpGet("https://raw.githubusercontent.com/Allen10111/allen-scripts/main/ui/script_users.lua?t="..tostring(os.time()))
+                if closed then return end
+                local attach=assert(loadstring(code,"AllenScripts/ScriptUsers"))()
+                attach(ui,library)
+            end)
+            if not ok and not closed then
+                ui:Notify({Title="Script Users",Text="Could not load the online panel. Re-execute to retry.",Type="warning",Sound=false})
+                warn("[Allen Scripts presence] "..tostring(err))
+            end
+        end)
+    end
  ui:AddSettingsTab();ui.Watermark.Visible=true
  app.AllenControlCount=#specs
  local first=tabs.Dashboard or tabs.Generators or tabs.Training
