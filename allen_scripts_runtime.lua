@@ -981,6 +981,21 @@ return State
 ]====],]========]..source:sub(last+1)
 end
 
+
+-- Remove the retired Unlock Dash feature and its bundled implementation.
+do
+    local a,b=source:find('    {Id="unlock_dash"',1,true)
+    assert(a,"Unlock Dash feature boundary was not found")
+    local lineEnd=source:find("\n",b+1,true)
+    assert(lineEnd,"Unlock Dash feature line end was not found")
+    source=source:sub(1,a-1)..source:sub(lineEnd+1)
+    local moduleStart,moduleHeaderEnd=source:find("UnlockDash=[====[",1,true)
+    assert(moduleStart,"Unlock Dash module boundary was not found")
+    local _,moduleEnd=source:find("]====],",moduleHeaderEnd+1,true)
+    assert(moduleEnd,"Unlock Dash module end was not found")
+    source=source:sub(1,moduleStart-1)..source:sub(moduleEnd+1)
+end
+
 local run,err=loadstring(source,"AllenScripts/GameRuntime")
 assert(run,err)
 return run()
