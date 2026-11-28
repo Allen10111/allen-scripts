@@ -1,6 +1,5 @@
--- Allen Scripts / Funky Friday entry point.
-assert(game.GameId==2404080894,"Open Funky Friday first")
-local source=game:HttpGet("https://raw.githubusercontent.com/Allen10111/allen-scripts/main/allen_scripts_runtime.lua".."?build=r59&t="..tostring(os.time()))
-local run,err=loadstring(source,"AllenScripts/funky_friday")
+-- Allen Scripts Hub: protected distribution managed by Luarmor.
+-- Set script_key to your own customer license before executing this loader.
+local run,err=loadstring(game:HttpGet("https://api.luarmor.net/files/v4/loaders/6a546618cd1147747fe1620c89ad4e4a.lua"))
 assert(run,err)
 return run()

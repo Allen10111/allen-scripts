@@ -1,3 +1,18 @@
+# Allen Scripts Hub — licensed release
+
+The hub is protected by Luarmor. Each customer needs a separate license key.
+
+```lua
+script_key = "YOUR_LICENSE_KEY";
+loadstring(game:HttpGet("https://raw.githubusercontent.com/Allen10111/allen-scripts/main/allen_scripts_hub.lua"))()
+```
+
+License keys are issued through the owner's Luarmor dashboard after payment. Never share an account API key or owner license. Free for All is disabled and Heartbeat is enabled. The Script Users presence service remains separate from licensing.
+
+Current game entry points and standalone script paths redirect to the licensed hub. Existing historical copies cannot be revoked retroactively.
+
+---
+
 # Allen Scripts
 
 A searchable Roblox script library with in-hub ON/OFF switches.
