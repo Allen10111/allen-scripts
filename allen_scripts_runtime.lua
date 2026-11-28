@@ -163,6 +163,24 @@ do
         local message=tab:Column("left"):CreateSection({Name="Allen Scripts Hub"})
         message:AddLabel("This game is not supported yet.")
     end
+
+    -- Shared opt-in Script Users tab; loaded for every supported game UI.
+    do
+        local closed=false
+        library:OnUnload(function()closed=true end)
+        task.spawn(function()
+            local ok,err=pcall(function()
+                local code=game:HttpGet("https://raw.githubusercontent.com/Allen10111/allen-scripts/main/ui/script_users.lua?t="..tostring(os.time()))
+                if closed then return end
+                local attach=assert(loadstring(code,"AllenScripts/ScriptUsers"))()
+                attach(ui,library)
+            end)
+            if not ok and not closed then
+                ui:Notify({Title="Script Users",Text="Could not load the online panel. Re-execute to retry.",Type="warning",Sound=false})
+                warn("[Allen Scripts presence] "..tostring(err))
+            end
+        end)
+    end
     local profile=ui:GetProfileTab():Column("right"):CreateSection({Name="Allen Scripts",Icon="sparkles"})
     profile:AddLabel("Allen Scripts Hub · Allen10111")
     profile:AddLabel("github.com/Allen10111/allen-scripts")
