@@ -84,6 +84,32 @@ do
         end
         change(feature)
     end
+    local function activateDalgona(feature)
+        if hub.Destroyed then return end
+        local function notify(text,kind)
+            if not hub.Destroyed then
+                ui:Notify({Title=feature.Name,Text=text,Type=kind,Sound=false})
+            end
+        end
+        if unavailable(feature) then notify("Unavailable in this experience","warning");return end
+        if hub.Busy[feature.Id] then notify("Starting, please wait…","info");return end
+        local q=snapshot(feature)
+        if q.Enabled then notify("Already working · "..tostring(q.Status or "Enabled"),"success");return end
+        change(feature)
+        notify("Starting…","info")
+        task.spawn(function()
+            local deadline=os.clock()+20
+            while not hub.Destroyed and hub.Busy[feature.Id] and os.clock()<deadline do task.wait(.05) end
+            if hub.Destroyed then return end
+            if hub.Busy[feature.Id] then notify("Still loading; try again shortly","warning");return end
+            local result=snapshot(feature)
+            if result.Enabled then
+                notify("Working · "..tostring(result.Status or "Enabled"),"success")
+            else
+                notify("Could not start · "..tostring(result.Status or note or "Try again"),"error")
+            end
+        end)
+    end
     local supported=false
     for _,feature in ipairs(features)do
         if feature.Section==gameName and not feature.Action then supported=true;break end
@@ -101,7 +127,11 @@ do
                 groups[key]=page:Column("left"):CreateSection({Name=key,Icon=icons[key] or "sliders-horizontal"})
             end
             local section=groups[key]
-            if feature.Action then
+            if key=="Dalgona" then
+                section:AddButton({Name=feature.Name,Description=feature.Subtitle,
+                    Tooltip="Start "..feature.Name,NoConfig=true,
+                    Callback=function()activateDalgona(feature)end})
+            elseif feature.Action then
                 section:AddButton({Name=feature.Name,Description=feature.Subtitle,
                     Tooltip="Launch or re-execute "..feature.Name,NoConfig=true,
                     Callback=function()activate(feature)end})
