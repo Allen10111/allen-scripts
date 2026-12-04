@@ -4,7 +4,8 @@ return function(hub)
     local input=game:GetService("UserInputService")
     if not input.KeyboardEnabled or not input.MouseEnabled or input.TouchEnabled
         or game:GetService("GuiService"):IsTenFootInterface() then return end
-    if hub.TargetDash and not hub.TargetDash.Destroyed then return hub.TargetDash end
+    if hub.TargetDash and not hub.TargetDash.Destroyed and hub.TargetDashControlsReady then return hub.TargetDash end
+    if hub.TargetDash and not hub.TargetDash.Destroyed then hub.TargetDash:Destroy();hub.TargetDash=nil end
     local ui,library=hub.Interface,hub.InterfaceLibrary
     assert(ui and library,"Allen Scripts interface is unavailable")
     local code=game:HttpGet("https://raw.githubusercontent.com/Allen10111/allen-scripts/main/ink_target_dash_assist.lua")
@@ -13,11 +14,11 @@ return function(hub)
     assert(factory,err)
     local assist=factory({HubOnly=true})
     if hub.Destroyed then assist:Destroy();return end
-    hub.TargetDash=assist
     library:OnUnload(function()
         assist:Destroy()
-        if hub.TargetDash==assist then hub.TargetDash=nil end
+        if hub.TargetDash==assist then hub.TargetDash=nil;hub.TargetDashControlsReady=nil end
     end)
+    local ok,message=pcall(function()
     local page=hub.GameTabs and hub.GameTabs.Combat
     if not page then
         page=ui:CreateTab({Name="Dash + Attack",Icon="swords"})
@@ -46,5 +47,9 @@ return function(hub)
                 ui:Notify({Title="Dash keybind",Text=message,Type="warning",Sound=false})
             end
         end})
+    end)
+    if not ok then assist:Destroy();error(message,0) end
+    hub.TargetDash=assist
+    hub.TargetDashControlsReady=true
     return assist
 end
