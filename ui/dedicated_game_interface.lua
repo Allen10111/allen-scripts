@@ -4,9 +4,9 @@ return function(app,gameName,providedLibrary)
  local legacy=app.Gui
  if legacy then legacy.Enabled=false end
  local library=providedLibrary
- if not library then
-  local source=game:HttpGet("https://raw.githubusercontent.com/Allen10111/allen-scripts/main/ui/moroelite_allen.lua?build=r60&t="..tostring(os.time()))
-  library=assert(loadstring(source,"AllenScripts/Interface"))()
+  if not library or library.Kind~="RayfieldGen2" then
+   local source=game:HttpGet("https://raw.githubusercontent.com/Allen10111/allen-scripts/main/ui/rayfield_allen.lua?build=rayfield1&t="..tostring(os.time()))
+   library=assert(loadstring(source,"AllenScripts/Interface"))()()
  end
  library.Folder="AllenScriptsUI"
  local ui=library:CreateWindow({Title="Allen Scripts Hub",Subtitle="Allen10111 · "..gameName,

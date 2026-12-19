@@ -30211,14 +30211,6 @@ local hnsFeatures={
 for _,item in ipairs(hnsFeatures)do
     features[#features+1]={Id="hns_"..item[1],Section="Ink Game",Category="Minigames",Name=item[2],Subtitle=item[1]=="dodge" and "Knife + weak fists · dash prediction · one activation per swing" or item[3],Badge="Hide & Seek",Game=INK,Key="__ALLEN_HNS_"..item[1],Source=item[1]=="dodge" and "IsolatedDodge" or "HNS",Mode=item[1]~="dodge" and item[1] or nil}
 end
--- Ink Game exposes only Auto Dash; removed features cannot be restored by configs.
-if game.GameId==INK then
-    local inkFeatures={}
-    for _,feature in ipairs(features)do
-        if feature.Id=="dodge" then inkFeatures[#inkFeatures+1]=feature end
-    end
-    features=inkFeatures
-end
 local gameCategories={"All"}
 local knownCategories={}
 for _,feature in ipairs(features)do
@@ -30707,7 +30699,7 @@ buildNavigation();layout()
 task.defer(layout)
 task.spawn(function()
     local size,keyboard
-    while not hub.Destroyed do
+    while not hub.Destroyed and not hub.Interface do
         if window.Visible then render()end
         if root.AbsoluteSize~=size or keyboard~=UIS.OnScreenKeyboardVisible then size=root.AbsoluteSize;keyboard=UIS.OnScreenKeyboardVisible;layout()end
         task.wait(.25)
@@ -30736,9 +30728,10 @@ do
         end)
         return hub
     end
-    local libraryFactory, libraryError=loadstring(SOURCES.AllenInterface,"AllenScripts/MoroElite")
+    local interfaceSource=game:HttpGet("https://raw.githubusercontent.com/Allen10111/allen-scripts/main/ui/rayfield_allen.lua?build=rayfield1&t="..tostring(os.time()))
+    local libraryFactory, libraryError=loadstring(interfaceSource,"AllenScripts/Rayfield")
     assert(libraryFactory,libraryError)
-    local library=libraryFactory()
+    local library=libraryFactory()()
     library.Folder="AllenScriptsUI"
     if hub.Destroyed then library:Unload();return end
     local ui=library:CreateWindow({
@@ -30910,7 +30903,7 @@ do
     local profile=ui:GetProfileTab():Column("right"):CreateSection({Name="Allen Scripts Hub",Icon="sparkles"})
     profile:AddLabel("Allen Scripts Hub · Allen10111")
     profile:AddLabel("github.com/Allen10111/allen-scripts")
-    profile:AddLabel("Interface: MoroElite by Morozhka144 / GUI2222")
+    profile:AddLabel("Interface: Rayfield Gen2 by Sirius")
     profile:AddStat({Name="Hub status",Get=function()return note~="" and note or "Ready"end})
     profile:AddButton({Name="Unload Allen Scripts Hub",NoConfig=true,Callback=function()hub:Destroy()end})
     library.Folder="AllenScriptsUI"

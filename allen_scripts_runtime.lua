@@ -25,9 +25,10 @@ do
         end)
         return hub
     end
-    local libraryFactory, libraryError=loadstring(SOURCES.AllenInterface,"AllenScripts/MoroElite")
+    local interfaceSource=game:HttpGet("https://raw.githubusercontent.com/Allen10111/allen-scripts/main/ui/rayfield_allen.lua?build=rayfield1&t="..tostring(os.time()))
+    local libraryFactory, libraryError=loadstring(interfaceSource,"AllenScripts/Rayfield")
     assert(libraryFactory,libraryError)
-    local library=libraryFactory()
+    local library=libraryFactory()()
     library.Folder="AllenScriptsUI"
     if hub.Destroyed then library:Unload();return end
     local ui=library:CreateWindow({
@@ -204,7 +205,7 @@ do
     local profile=ui:GetProfileTab():Column("right"):CreateSection({Name="Allen Scripts Hub",Icon="sparkles"})
     profile:AddLabel("Allen Scripts Hub · Allen10111")
     profile:AddLabel("github.com/Allen10111/allen-scripts")
-    profile:AddLabel("Interface: MoroElite by Morozhka144 / GUI2222")
+    profile:AddLabel("Interface: Rayfield Gen2 by Sirius")
     profile:AddStat({Name="Hub status",Get=function()return note~="" and note or "Ready"end})
     profile:AddButton({Name="Unload Allen Scripts Hub",NoConfig=true,Callback=function()hub:Destroy()end})
     library.Folder="AllenScriptsUI"

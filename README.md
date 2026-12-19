@@ -10,12 +10,22 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/Allen10111/allen-scri
 
 ## Library
 
-Ink Game's current hub exposes only Weapon Auto Dash and its update-timing
-control, alongside standard hub settings. Other Ink Game features described
-below are archived standalone implementations, not available hub controls.
-Other games are unchanged.
+Ink Game's feature pages are restored, including Auto Dash and its timing
+control. The hub now uses Rayfield Gen2's stable official library across shared,
+dedicated, and Fearless Contract interfaces. Script Users remains removed, and
+Universal remains limited to unsupported games.
 
-The interface starts with Classic, the original black-and-white design, under the Allen Scripts Hub name. Select Helluva Boss in Customization → Interface → Theme for the themed colors, I.M.P. logo, cast portraits and banners. Your selection is saved. The hub opens directly to the current experience. Use the left sidebar to open feature pages and search across the library by game or script name. Ink Game has Home, Red Light, Dalgona, Glass Bridge, Hide & Seek, Auto QTE and Movement pages. Each feature retains its own ON/OFF switch. The title bar supports dragging, minimizing, expanding and closing. No external UI library or Ringta script is executed.
+Rayfield uses its own themes, mobile controls, and configuration files; old
+MoroElite theme artwork and saved files are not automatically migrated.
+This interface migration is not a verified fix for Potassium freezes.
+The hub opens directly to the current experience with a Rayfield Gen2 sidebar.
+Use Rayfield Settings for themes and configurations, and Hub Settings to save,
+load, or unload. The official external stable library is loaded from
+`https://sirius.menu/gen2`; this is a third-party runtime dependency.
+Feature controls retain their existing backend implementations.
+The integration sets Rayfield's explicit analytics opt-out before creating a
+window. Script Users' UI, configuration, and `services/presence` source files
+have been removed. Removing source does not delete an already deployed Worker.
 
 ## Included
 
@@ -66,7 +76,19 @@ verification is still required.
 
 ## Mobile
 
-The mobile window is capped at 430 by 430 pixels and adapts to portrait and landscape screens. The Tabs drawer replaces the desktop sidebar. Feature lists scroll vertically and switches have 44-pixel touch height. Safe-area and on-screen-keyboard changes are handled. Tap AS to reopen the window and drag the title bar to move it. Desktop and simulated portrait/landscape layouts, cross-game search and Dalgona page filtering were checked in-game; physical mobile touch testing of this UI revision is pending. The executor must still support each feature's required APIs.
+Rayfield Gen2 owns responsive layout and the collapsed reopen control. Its
+sidebar switches to icons on narrow screens. This migration has not been
+physically tested on mobile or verified in live Roblox. The executor must still
+support each gameplay feature's required APIs.
+
+## Interface migration checks
+
+`luau tests/rayfield_bridge_fixture.lua` tests the compatibility layer with fake
+controls and services, including silent setters, dropdown refreshes, configuration
+bundles, the single status worker, and unload cleanup. It does not run Roblox or
+the upstream library. The hidden legacy backend layout worker now exits once a
+presentation interface is attached. This does not establish the cause of the
+reported five-minute freezes; live soak testing is still needed.
 
 ## Auto Dodge engine
 
