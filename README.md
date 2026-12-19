@@ -83,6 +83,15 @@ support each gameplay feature's required APIs.
 
 ## Interface migration checks
 
+Sky Fighters Auto Dodge now has **Auto Dodge Update Timing** with `PreRender`,
+`PreSimulation`, `PostSimulation`, and `Heartbeat` (default). The choice saves
+with the hub configuration and applies to defensive periodic checks, including
+Full Auto Combat when it manages Auto Dodge. Native event-driven wakes, reaction
+intervals, and game cooldowns are unchanged. Switching while ON replaces the
+frame listener without restarting threat tracking; switching while OFF does not
+start it. If a new event cannot connect, the old listener remains in place.
+Offline scheduler/control tests pass; live gameplay timing remains unverified.
+
 `luau tests/rayfield_bridge_fixture.lua` tests the compatibility layer with fake
 controls and services, including silent setters, dropdown refreshes, configuration
 bundles, the single status worker, and unload cleanup. It does not run Roblox or

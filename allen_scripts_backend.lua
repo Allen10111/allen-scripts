@@ -25002,6 +25002,9 @@ SkyDodgeControls=[====[
 -- Sky Fighters Dodge options. Creating controls never enables gameplay.
 return function(section, env)
     local controls = {}
+    local phases={"PreRender","PreSimulation","PostSimulation","Heartbeat"}
+    local allowed={}
+    for _,phase in ipairs(phases)do allowed[phase]=true end
     local function milliseconds(value, fallback)
         local n = tonumber(value)
         if not n or n ~= n or math.abs(n) == math.huge then return fallback end
@@ -25011,15 +25014,19 @@ return function(section, env)
         local c = env.__ALLEN_SKY_COMBAT_CONFIG
         if type(c) ~= "table" then c = {}; env.__ALLEN_SKY_COMBAT_CONFIG = c end
         c.DodgeReactionMs = milliseconds(c.DodgeReactionMs, 5)
+        if not allowed[c.DodgeUpdatePhase]then c.DodgeUpdatePhase="Heartbeat"end
         return c
     end
     local function sync()
-        controls.DodgeReactionMs.Set(config().DodgeReactionMs, true)
+        local c=config()
+        if controls.DodgeReactionMs then controls.DodgeReactionMs.Set(c.DodgeReactionMs, true)end
+        if controls.DodgeUpdatePhase then controls.DodgeUpdatePhase.Set(c.DodgeUpdatePhase,true)end
     end
-    local function setOption(value)
+    local function setOption(name,value)
         local c = config()
-        local previous = c.DodgeReactionMs
-        value = milliseconds(value, previous)
+        local previous = c[name]
+        if name=="DodgeReactionMs"then value=milliseconds(value,previous)
+        elseif name~="DodgeUpdatePhase"or not allowed[value]then return false,"Unknown update phase"end
         local targets, seen = {}, {}
         local function include(state)
             if type(state) == "table" and not state.Destroyed and not seen[state]
@@ -25032,17 +25039,20 @@ return function(section, env)
         if type(full) == "table" and full.Enabled then include(full) end
         include(env.__ALLEN_MATCH_dodgeitem)
         include(env.__ALLEN_MATCH_dodge)
+        local applied={}
         for _, state in ipairs(targets) do
-            local called, accepted, err = pcall(state.SetOption, state, "DodgeReactionMs", value)
+            local called, accepted, err = pcall(state.SetOption, state, name, value)
             if not called or accepted == false then
                 -- Match controllers share this table; retain the previous setting
                 -- if any current controller rejects the option.
-                c.DodgeReactionMs = previous
+                for i=#applied,1,-1 do pcall(applied[i].SetOption,applied[i],name,previous)end
+                c[name] = previous
                 sync()
                 return false, called and err or accepted
             end
+            applied[#applied+1]=state
         end
-        c.DodgeReactionMs = value
+        c[name] = value
         sync()
         return true
     end
@@ -25050,8 +25060,15 @@ return function(section, env)
         Name = "Dodge Reaction Interval", Min = 1, Max = 100,
         Default = config().DodgeReactionMs, Decimals = 0, Suffix = " ms", Flag = "Allen.Sky." .. "DodgeReactionMs",
         Tooltip = "Time between local threat checks, on the next available frame. Native attack and power events can wake checks sooner. Native Dodge cooldowns and state restrictions remain active.",
-        Callback = setOption,
+        Callback = function(value)return setOption("DodgeReactionMs",value)end,
     })
+    controls.DodgeUpdatePhase=section:AddDropdown({
+        Name="Auto Dodge Update Timing",Options=phases,Default=config().DodgeUpdatePhase,
+        Flag="Allen.Sky.DodgeUpdatePhase",
+        Tooltip="Choose the periodic threat-check phase. Also applies while Full Auto Combat manages Auto Dodge. Native event wakes and cooldowns stay unchanged.",
+        Callback=function(value)return setOption("DodgeUpdatePhase",value)end,
+    })
+    section:AddLabel("PreRender: before drawing.\nPreSimulation: before physics.\nPostSimulation: after physics.\nHeartbeat: general updates after physics (default).")
     controls.Sync = sync
     sync()
     return controls
@@ -25425,8 +25442,44 @@ return function(ctx)
     return controller
 end
 ]====],
+SkyFrameScheduler=[====[
+-- Owns exactly one frame connection. No connection is installed until Start.
+local Scheduler={}
+Scheduler.Phases={PreRender=true,PreSimulation=true,PostSimulation=true,Heartbeat=true}
+function Scheduler.new(run)
+    local self={Run=run,Phase="Heartbeat",Epoch=0}
+    function self:Start(phase,callback)
+        if not Scheduler.Phases[phase]then return false,"Unknown update phase"end
+        if self.Connection and self.Phase==phase and self.Callback==callback then return true end
+        local epoch=self.Epoch+1
+        local ok,connection=pcall(function()
+            return self.Run[phase]:Connect(function(dt)
+                if self.Epoch==epoch then callback(dt)end
+            end)
+        end)
+        if not ok then return false,tostring(connection)end
+        local old=self.Connection
+        self.Epoch,self.Phase,self.Callback,self.Connection=epoch,phase,callback,connection
+        if old then old:Disconnect()end
+        return true
+    end
+    function self:SetPhase(phase)
+        if not Scheduler.Phases[phase]then return false,"Unknown update phase"end
+        if self.Connection then return self:Start(phase,self.Callback)end
+        self.Phase=phase
+        return true
+    end
+    function self:Stop()
+        self.Epoch+=1
+        if self.Connection then self.Connection:Disconnect();self.Connection=nil end
+        self.Callback=nil
+    end
+    return self
+end
+return Scheduler
+]====],
 Match=[====[
-return function(MATCH_MODE_LITERAL, powerFactory)
+return function(MATCH_MODE_LITERAL, powerFactory, frameScheduler)
 assert(game.GameId == 8366716517, "Open Sky Fighters")
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
@@ -25434,6 +25487,11 @@ local Run = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
 local LP = Players.LocalPlayer
 local env = getgenv()
+if not frameScheduler then
+    local source=game:HttpGet("https://raw.githubusercontent.com/Allen10111/allen-scripts/main/sky_fighters_frame_scheduler.lua?t="..tostring(os.time()))
+    frameScheduler=assert(loadstring(source,"AllenScripts/SkyFrameScheduler"))()
+end
+local scheduler=frameScheduler.new(Run)
 local config = type(env.__ALLEN_SKY_COMBAT_CONFIG) == "table" and env.__ALLEN_SKY_COMBAT_CONFIG or {}
 local function reactionMs(value)
     local number = tonumber(value)
@@ -25441,6 +25499,7 @@ local function reactionMs(value)
     return math.floor(math.clamp(number, 1, 100) + .5)
 end
 config.DodgeReactionMs = reactionMs(config.DodgeReactionMs) or 5
+if not frameScheduler.Phases[config.DodgeUpdatePhase]then config.DodgeUpdatePhase="Heartbeat"end
 env.__ALLEN_SKY_COMBAT_CONFIG = config
 local gameplay = RS.Modules.Gameplay
 local MODE = MATCH_MODE_LITERAL
@@ -26818,6 +26877,7 @@ local function trackerStep()
 end
 
 local function stop()
+    scheduler:Stop()
     if powerThreats then powerThreats:Destroy(); powerThreats = nil end
     for _, c in ipairs(connections) do c:Disconnect() end
     table.clear(connections)
@@ -26838,6 +26898,15 @@ local function stop()
 end
 
 function S:SetOption(name, value)
+    if self.Destroyed then return false,"Controller is unloaded"end
+    if name=="DodgeUpdatePhase"then
+        if MODE~="combat"and MODE~="dodge"and MODE~="dodgeitem"then return false,"Not a defensive mode"end
+        local ok,err=scheduler:SetPhase(value)
+        if not ok then return false,err end
+        config.DodgeUpdatePhase=value
+        lastDodgeCheck,self.EffectiveCheckIntervalMs=nil,nil
+        return true
+    end
     if name ~= "DodgeReactionMs" then return false, "Unknown Sky Fighters option" end
     local milliseconds = reactionMs(value)
     if not milliseconds then return false, "Expected a finite number" end
@@ -26896,7 +26965,8 @@ function S:SetEnabled(enabled)
     status("Starting " .. MODE)
     local elapsed = 0
     nextScan, nextSlow, nextProfileScan = 0, 0, 0
-    connections[#connections + 1] = Run.Heartbeat:Connect(function(dt)
+    local defensiveMode=MODE=="combat"or MODE=="dodge"or MODE=="dodgeitem"
+    local scheduled,scheduleError=scheduler:Start(defensiveMode and config.DodgeUpdatePhase or "Heartbeat",function(dt)
         local frameMs = dt * 1000
         S.FrameMs = S.FrameMs and S.FrameMs * .9 + frameMs * .1 or frameMs
         elapsed += dt
@@ -26931,6 +27001,12 @@ function S:SetEnabled(enabled)
         S.MaxStepMs = math.max(S.MaxStepMs or 0, (os.clock() - started) * 1000)
         if not ok then self:SetEnabled(false); self.Status = "Stopped · " .. tostring(err); warn("[Match " .. MODE .. "] " .. tostring(err)) end
     end)
+    if not scheduled then
+        self.Enabled=false
+        stop()
+        self.Status="Stopped · "..tostring(scheduleError)
+        error(scheduleError,0)
+    end
 end
 
 function S:GetSnapshot()
@@ -26940,6 +27016,7 @@ function S:GetSnapshot()
     if itemOwner and itemOwner.Enabled and not itemOwner.Destroyed then
         return {Enabled = itemOwner.ItemDodgeEnabled, Status = "Managed by Full Auto Combat",
             DodgeReactionMs = config.DodgeReactionMs, EffectiveCheckIntervalMs = itemOwner.EffectiveCheckIntervalMs,
+            DodgeUpdatePhase = itemOwner:GetSnapshot().DodgeUpdatePhase,
             FrameMs = itemOwner.FrameMs}
     end
     return {Enabled = self.Enabled, Status = self.Status, Actions = self.Actions,
@@ -26953,6 +27030,7 @@ function S:GetSnapshot()
         ItemMissed = self.ItemMissed, ItemStatus = self.ItemStatus,
         DodgeRevision = self.DodgeRevision, ThreatStatus = self.ThreatStatus, InstantChecks = self.InstantChecks,
         DodgeReactionMs = config.DodgeReactionMs, EffectiveCheckIntervalMs = self.EffectiveCheckIntervalMs,
+        DodgeUpdatePhase = self.Enabled and scheduler.Phase or config.DodgeUpdatePhase,
         PingMs = self.PingMs, FrameMs = self.FrameMs,
         DamageObserved = self.DamageObserved, MaxStepMs = self.MaxStepMs}
 end
@@ -30136,7 +30214,10 @@ local function execute(name,mode)
             if not factories.SkyPowerThreats then
                 local fn,err=loadstring(SOURCES.SkyPowerThreats);assert(fn,err);factories.SkyPowerThreats=fn()
             end
-            return factories[name](mode,factories.SkyPowerThreats)
+            if not factories.SkyFrameScheduler then
+                local fn,err=loadstring(SOURCES.SkyFrameScheduler);assert(fn,err);factories.SkyFrameScheduler=fn()
+            end
+            return factories[name](mode,factories.SkyPowerThreats,factories.SkyFrameScheduler)
         end
         return factories[name](mode)
     end

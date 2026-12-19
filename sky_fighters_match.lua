@@ -1,4 +1,4 @@
-return function(MATCH_MODE_LITERAL, powerFactory)
+return function(MATCH_MODE_LITERAL, powerFactory, frameScheduler)
 assert(game.GameId == 8366716517, "Open Sky Fighters")
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
@@ -6,6 +6,11 @@ local Run = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
 local LP = Players.LocalPlayer
 local env = getgenv()
+if not frameScheduler then
+    local source=game:HttpGet("https://raw.githubusercontent.com/Allen10111/allen-scripts/main/sky_fighters_frame_scheduler.lua?t="..tostring(os.time()))
+    frameScheduler=assert(loadstring(source,"AllenScripts/SkyFrameScheduler"))()
+end
+local scheduler=frameScheduler.new(Run)
 local config = type(env.__ALLEN_SKY_COMBAT_CONFIG) == "table" and env.__ALLEN_SKY_COMBAT_CONFIG or {}
 local function reactionMs(value)
     local number = tonumber(value)
@@ -13,6 +18,7 @@ local function reactionMs(value)
     return math.floor(math.clamp(number, 1, 100) + .5)
 end
 config.DodgeReactionMs = reactionMs(config.DodgeReactionMs) or 5
+if not frameScheduler.Phases[config.DodgeUpdatePhase]then config.DodgeUpdatePhase="Heartbeat"end
 env.__ALLEN_SKY_COMBAT_CONFIG = config
 local gameplay = RS.Modules.Gameplay
 local MODE = MATCH_MODE_LITERAL
@@ -1390,6 +1396,7 @@ local function trackerStep()
 end
 
 local function stop()
+    scheduler:Stop()
     if powerThreats then powerThreats:Destroy(); powerThreats = nil end
     for _, c in ipairs(connections) do c:Disconnect() end
     table.clear(connections)
@@ -1410,6 +1417,15 @@ local function stop()
 end
 
 function S:SetOption(name, value)
+    if self.Destroyed then return false,"Controller is unloaded"end
+    if name=="DodgeUpdatePhase"then
+        if MODE~="combat"and MODE~="dodge"and MODE~="dodgeitem"then return false,"Not a defensive mode"end
+        local ok,err=scheduler:SetPhase(value)
+        if not ok then return false,err end
+        config.DodgeUpdatePhase=value
+        lastDodgeCheck,self.EffectiveCheckIntervalMs=nil,nil
+        return true
+    end
     if name ~= "DodgeReactionMs" then return false, "Unknown Sky Fighters option" end
     local milliseconds = reactionMs(value)
     if not milliseconds then return false, "Expected a finite number" end
@@ -1468,7 +1484,8 @@ function S:SetEnabled(enabled)
     status("Starting " .. MODE)
     local elapsed = 0
     nextScan, nextSlow, nextProfileScan = 0, 0, 0
-    connections[#connections + 1] = Run.Heartbeat:Connect(function(dt)
+    local defensiveMode=MODE=="combat"or MODE=="dodge"or MODE=="dodgeitem"
+    local scheduled,scheduleError=scheduler:Start(defensiveMode and config.DodgeUpdatePhase or "Heartbeat",function(dt)
         local frameMs = dt * 1000
         S.FrameMs = S.FrameMs and S.FrameMs * .9 + frameMs * .1 or frameMs
         elapsed += dt
@@ -1503,6 +1520,12 @@ function S:SetEnabled(enabled)
         S.MaxStepMs = math.max(S.MaxStepMs or 0, (os.clock() - started) * 1000)
         if not ok then self:SetEnabled(false); self.Status = "Stopped · " .. tostring(err); warn("[Match " .. MODE .. "] " .. tostring(err)) end
     end)
+    if not scheduled then
+        self.Enabled=false
+        stop()
+        self.Status="Stopped · "..tostring(scheduleError)
+        error(scheduleError,0)
+    end
 end
 
 function S:GetSnapshot()
@@ -1512,6 +1535,7 @@ function S:GetSnapshot()
     if itemOwner and itemOwner.Enabled and not itemOwner.Destroyed then
         return {Enabled = itemOwner.ItemDodgeEnabled, Status = "Managed by Full Auto Combat",
             DodgeReactionMs = config.DodgeReactionMs, EffectiveCheckIntervalMs = itemOwner.EffectiveCheckIntervalMs,
+            DodgeUpdatePhase = itemOwner:GetSnapshot().DodgeUpdatePhase,
             FrameMs = itemOwner.FrameMs}
     end
     return {Enabled = self.Enabled, Status = self.Status, Actions = self.Actions,
@@ -1525,6 +1549,7 @@ function S:GetSnapshot()
         ItemMissed = self.ItemMissed, ItemStatus = self.ItemStatus,
         DodgeRevision = self.DodgeRevision, ThreatStatus = self.ThreatStatus, InstantChecks = self.InstantChecks,
         DodgeReactionMs = config.DodgeReactionMs, EffectiveCheckIntervalMs = self.EffectiveCheckIntervalMs,
+        DodgeUpdatePhase = self.Enabled and scheduler.Phase or config.DodgeUpdatePhase,
         PingMs = self.PingMs, FrameMs = self.FrameMs,
         DamageObserved = self.DamageObserved, MaxStepMs = self.MaxStepMs}
 end
