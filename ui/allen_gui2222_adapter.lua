@@ -59,7 +59,7 @@ do
     addName(gameName~="Other experience" and gameName or nil)
     addName("Universal")
     for _,feature in ipairs(features)do addName(feature.Section)end
-    local sectionLabels={Alerts="ESP",Aim="Aim Assist",Rhythm="Music Games",Utility="Tools",Features="Scripts",Minigames="Game Modes",["Auto QTE"]="Quick-Time Events"}
+    local sectionLabels={Alerts="ESP",Aim="Aim Assist",Rhythm="Music Games",Utility="Tools",Features="Scripts",Minigames="Game Modes",["Auto QTE"]="Quick-Time Events",["Red Light"]="Red Light, Green Light"}
     local icons={Movement="footprints",Combat="swords",Alerts="eye",Minigames="gamepad-2",
         Utility="wrench",Rhythm="music",Aim="crosshair",Forsaken="library",
         ["Hajime Rising"]="flame"}
@@ -68,6 +68,7 @@ do
         if feature.Id=="inkrope" or feature.Id:find("^rope_")then return "Jump Rope" end
         if feature.Id=="inktug"then return "Tug of War" end
         if feature.Id=="inkqte"then return "Combat" end
+        if feature.Id=="inkrlgl" or feature.Id=="inkinjuries" then return "Red Light" end
         if feature.Id:find("^dalgona")then return "Dalgona" end
         if feature.Id:find("^glass")then return "Glass Bridge" end
         return feature.Category or "Features"
@@ -197,7 +198,7 @@ do
     hub.GameTabs=tabs
     hub.SelectGame=function()return false end
     hub.SelectTab=function(_,name)if tabs[name]then ui:SelectTab(tabs[name])end end
-    local first=tabs.Combat or tabs.Movement or tabs.Universal
+    local first=tabs.Combat or tabs.Movement or tabs["Red Light"] or tabs.Universal
     if not first then for _,tab in pairs(tabs)do first=tab;break end end
     if first then ui:SelectTab(first)end
     task.spawn(function()
