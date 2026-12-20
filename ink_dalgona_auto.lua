@@ -16,7 +16,7 @@ local function connectionAlive(connection)
     return not ok or value~=false
 end
 local M=env.__ALLEN_DALGONA_MANAGER
-if M and not M.Destroyed and (not M.ConnectionCompat or not M.StopsWhenOff or not M.OneShotAuto) then
+if M and not M.Destroyed and M.NativeLayout~=2 then
     M.Destroyed=true
     pcall(M.DropContext,M)
     if M.Connection then pcall(function()M.Connection:Disconnect()end)end
@@ -28,12 +28,24 @@ if M and not M.Destroyed and (not M.ConnectionCompat or not M.StopsWhenOff or no
     env.__ALLEN_DALGONA_MANAGER=nil;M=nil
 end
 if not M or M.Destroyed then
-    M={Controllers={},Context=nil,NextScan=0,Destroyed=false,ConnectionCompat=true,StopsWhenOff=true,OneShotAuto=true}
+    M={Controllers={},Context=nil,NextScan=0,Destroyed=false,ConnectionCompat=true,StopsWhenOff=true,OneShotAuto=true,NativeLayout=2}
     env.__ALLEN_DALGONA_MANAGER=M
     local I={Cookie=3,Outline=6,Player=9,LighterReady=11,LighterModel=12,LighterViewport=13,
         LighterCamera=14,OpenTrack=20,CloseTrack=22,Flame=23,LighterGeneration=24,
         LighterOpen=25,Character=27,Progress=35,Total=36,Allowance=37,Finishing=39,
-        Cracks=40,CrackFunction=41,Completed=42,Remote=45,CloseLighter=65,Guard=79}
+        Cracks=40,CrackFunction=41,Completed=42,Remote=45,CloseLighter=65,Rework=78,Guard=83}
+    -- Potassium v2.7.4 DalgonaClient: slot 79 is lighter growth, NOT a boolean guard.
+    local function finite(value)
+        return type(value)=="number"and value==value and math.abs(value)<math.huge
+    end
+    local function targetProgress(u)
+        local total,allowance,progress=u[I.Total],u[I.Allowance],u[I.Progress]
+        if not finite(total)or not finite(allowance)or not finite(progress)then return end
+        if total<=0 or total%1~=0 or allowance~=math.ceil(total*.05)or progress<0 then return end
+        if progress>total and not(u[I.Finishing]or u[I.Completed])then return end
+        local target=total-allowance
+        if target>0 then return target end
+    end
     local function is(value,class)
         return typeof(value)=="Instance" and value:IsA(class)
     end
@@ -75,7 +87,7 @@ if not M or M.Destroyed then
         local close=u[I.CloseLighter]
         if type(close)=="function" then
             local values=debug.getupvalues(close)
-            local sound=values[8] -- u62, validated against the native close-lighter closure.
+            local sound=values[8] -- u68, validated against the supplied close-lighter closure.
             if is(sound,"Sound") then sound:Stop();sound:Destroy();debug.setupvalue(close,8,nil) end
         end
         for _,index in ipairs({I.OpenTrack,I.CloseTrack}) do
@@ -105,14 +117,15 @@ if not M or M.Destroyed then
                     if success and is(u[I.Cookie],"Model") and is(u[I.Outline],"Model")
                         and u[I.Outline].Name==u[I.Cookie].Name.."Outline" and u[I.Player]==LP
                         and u[I.Character]==LP.Character and is(u[I.Remote],"RemoteEvent")
-                        and type(u[I.Progress])=="number" and type(u[I.Total])=="number"
-                        and u[I.Total]>0 and u[I.Progress]>=0 and u[I.Progress]<=u[I.Total]
-                        and type(u[I.Allowance])=="number" and type(u[I.CrackFunction])=="function"
+                        and targetProgress(u)~=nil and type(u[I.CrackFunction])=="function"
+                        and type(u[I.Rework])=="table"and type(u[I.Rework].GetRadii)=="function"
+                        and type(u[I.Rework].Distance)=="function"and type(u[I.Rework].LighterRadius)=="function"
+                        and (u[I.Guard]==nil or type(u[I.Guard])=="boolean")
                         and type(u[I.CloseLighter])=="function" and type(u[I.LighterGeneration])=="number" then
                         local crack=debug.getupvalues(u[I.CrackFunction])
                         -- A second closure validates the same outline, cookie, crack counter and remote.
                         if crack[15]==u[I.Cookie] and crack[18]==u[I.Outline] and crack[10]==u[I.Remote]
-                            and crack[4]==u[I.Cracks] then
+                            and crack[4]==u[I.Cracks] and crack[1]==u[I.Guard] then
                             return {Function=f,Connection=connection,Cookie=u[I.Cookie],Outline=u[I.Outline],
                                 Character=u[I.Character],Shape=u[I.Cookie].Name,BoundAt=os.clock(),
                                 Fear=is(crack[5],"NumberValue") and crack[5] or nil,AutoSubmitted=false}
@@ -152,6 +165,10 @@ if not M or M.Destroyed then
         if enabled("auto") and not enabled("lighter") and not enabled("anticrack")
             and os.clock()-context.BoundAt<.35 then return end
         local u=debug.getupvalues(context.Function)
+        if u[I.Cookie]~=context.Cookie or u[I.Outline]~=context.Outline
+            or u[I.Character]~=context.Character or not targetProgress(u)then
+            error("Native Dalgona layout changed; stopped without writing")
+        end
         if enabled("anticrack") then
             if not context.GuardOwned then context.OriginalGuard=u[I.Guard];context.GuardOwned=true end
             write(context,I.Guard,true)
@@ -172,12 +189,12 @@ if not M or M.Destroyed then
             if u[I.Finishing] or u[I.Completed] then
                 c:SetEnabled(false)
                 c.Status=context.AutoSubmitted and "Native completion triggered · awaiting server result" or "Cookie already finished"
-            elseif type(remaining)=="number" and remaining<=0 then
+            elseif not finite(remaining)or remaining<=0 then
                 c:SetEnabled(false)
-                c.Status="Dalgona timer ended"
+                c.Status="Dalgona timer unavailable or ended"
             elseif not context.AutoSubmitted and os.clock()-context.BoundAt>=.35 then
                 -- The game's next frame performs its own Completed request, visuals and cleanup.
-                write(context,I.Progress,u[I.Total])
+                write(context,I.Progress,math.max(u[I.Progress],targetProgress(u)))
                 context.AutoSubmitted=true;c.Requests+=1
                 -- Stop inspecting this closure before native UI teardown.
                 c:SetEnabled(false)

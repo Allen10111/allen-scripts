@@ -60,6 +60,21 @@ The hub and bundled engines are readable, not obfuscated. Executor support is re
 
 ## Dalgona stability mitigation
 
+The supplied Potassium v2.7.4 `DalgonaClient` / `DalgonaReworkV2` dumps were used
+to update all three Dalgona modes and their bundled copies. **Tap to Complete**
+now uses the native threshold `total - ceil(total * 0.05)`, validates the active
+layout and round timer, then stops its one-shot request. Native completion
+effects, cleanup, and server acceptance remain the game's responsibility; the
+adapter does not fabricate rating samples or issue raw completion remotes.
+
+Anti-crack now owns the verified wrong-click guard at frame upvalue 83. The
+previous index 79 is the rework lighter's numeric growth value; writing a boolean
+there could break native lighter calculations. This is a verified layout
+mismatch, not proof of the reported crash cause. The three modes now use the
+same manager version regardless of load order. Old active managers are retired
+when a corrected mode is loaded. Synthetic fixtures cover threshold behavior,
+guard restoration, expired timers, invalid layouts, and load order.
+
 Auto-complete now stops itself after one completion request, an already-finished
 cookie, or an expired round timer. Press its button again for another cookie.
 When Auto-complete is the only active Dalgona control, native-controller discovery
