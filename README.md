@@ -15,6 +15,10 @@ control. The hub now uses Rayfield Gen2's stable official library across shared,
 dedicated, and Fearless Contract interfaces. Script Users remains removed, and
 Universal remains limited to unsupported games.
 
+Dalgona's hub page now contains only **Tap**. Lighter and Anti-crack are no
+longer registered as hub features, so saved hub configurations cannot enable
+them. Historical standalone implementations remain archived in the repository.
+
 Rayfield uses its own themes, mobile controls, and configuration files; old
 MoroElite theme artwork and saved files are not automatically migrated.
 This interface migration is not a verified fix for Potassium freezes.

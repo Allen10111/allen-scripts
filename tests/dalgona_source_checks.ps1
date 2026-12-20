@@ -2,6 +2,9 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $standalone = [IO.File]::ReadAllText((Join-Path $root 'ink_dalgona_auto.lua')).Replace("`r`n", "`n").Trim()
 $backend = [IO.File]::ReadAllText((Join-Path $root 'allen_scripts_backend.lua')).Replace("`r`n", "`n")
+if ($backend -match 'Id="dalgona(?:lighter|anticrack)"') {
+    throw 'Removed Dalgona controls must not return to the hub feature registry'
+}
 $match = [regex]::Match($backend, '(?s)DalgonaAuto=\[====\[\s*(.*?)\]====\]')
 if (-not $match.Success) { throw 'Bundled DalgonaAuto source missing' }
 if ($match.Groups[1].Value.Trim() -cne $standalone) {
