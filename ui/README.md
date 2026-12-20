@@ -10,7 +10,7 @@ allen_scripts_hub.lua detects the game and opens its game entry script directly.
 
 The preparation is idempotent and validates its source anchors before executing anything. Original standalone backend files remain preserved. Their game entry files provide the unified interface when launched through the universal loadstring.
 
-Cobalt Remote Spy's bundled code and feature entry are removed from allen_scripts_backend.lua. The Allen10111 title, watermark, silent cat/startup sounds, right-click camera movement, top-level tabs, profile/configuration actions and cleanup are retained.
+The Allen10111 title, watermark, silent cat/startup sounds, right-click camera movement, top-level tabs, profile/configuration actions and cleanup are retained.
 
 UI source: https://github.com/Morozhka144/GUI2222, upstream c4173cd6c63bd836d626583289d0785808a24287. Source attribution and Lucide MIT notice remain.
 
