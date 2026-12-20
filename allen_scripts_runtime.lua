@@ -112,7 +112,9 @@ do
             if hub.Destroyed then return end
             if hub.Busy[feature.Id] then notify("Still loading; try again shortly","warning");return end
             local result=snapshot(feature)
-            if result.Enabled then
+            if feature.Id=="dalgonaauto"and (result.Requests or 0)>(q.Requests or 0)then
+                notify("Completion requested · waiting for the game","success")
+            elseif result.Enabled then
                 notify("Working · "..tostring(result.Status or "Enabled"),"success")
             else
                 hub:ReportFeatureError(feature,"ASH-START-001",result.Status or note or "Could not start")

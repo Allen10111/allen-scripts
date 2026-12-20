@@ -78,8 +78,11 @@ guard restoration, expired timers, invalid layouts, and load order.
 Auto-complete now stops itself after one completion request, an already-finished
 cookie, or an expired round timer. Press its button again for another cookie.
 When Auto-complete is the only active Dalgona control, native-controller discovery
-is limited to ten attempts, spaced at least one second apart, and native state is
-not repeatedly read during the initial completion delay. Lighter and Anti-crack
+is limited to ten attempts, spaced at least one second apart. For a ready cookie,
+**Tap** writes the completion threshold during activation, without the former
+0.35-second wait. The game still performs its completion effects on its next
+frame, and loading time or server confirmation cannot be guaranteed instant.
+Lighter and Anti-crack
 still require ongoing updates when enabled.
 
 This reduces repeated executor introspection and avoids continuing to inspect a

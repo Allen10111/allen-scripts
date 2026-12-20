@@ -11,7 +11,7 @@ foreach ($required in @(
     'M.NativeLayout~=2',
     'if c.ScanAttempts>10 then',
     'self.NextScan=os.clock()+1;self.Context=scan()',
-    'and os.clock()-context.BoundAt<.35 then return end',
+    'elseif not context.AutoSubmitted then',
     'self.ScanAttempts=0',
     'Rework=78,Guard=83',
     'allowance~=math.ceil(total*.05)',
@@ -23,7 +23,8 @@ $completion = [regex]::Escape('context.AutoSubmitted=true;c.Requests+=1') + '\s*
 if ($standalone -notmatch $completion) {
     throw 'Completion must stop Auto-complete immediately after submission'
 }
-Write-Output 'PASS: source parity, scan limits, wait guard, reset, and completion stop.'
+if ($standalone -match 'context\.BoundAt[<>]=?\.35') { throw 'Artificial completion delay returned' }
+Write-Output 'PASS: source parity, scan limits, immediate submission, reset, and completion stop.'
 foreach ($entry in @(
     @('DalgonaLighter','ink_dalgona_lighter.lua'),
     @('DalgonaAntiCrack','ink_dalgona_anticrack.lua')

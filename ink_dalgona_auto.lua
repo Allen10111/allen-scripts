@@ -16,7 +16,7 @@ local function connectionAlive(connection)
     return not ok or value~=false
 end
 local M=env.__ALLEN_DALGONA_MANAGER
-if M and not M.Destroyed and M.NativeLayout~=2 then
+if M and not M.Destroyed and (M.NativeLayout~=2 or not M.ImmediateCompletion) then
     M.Destroyed=true
     pcall(M.DropContext,M)
     if M.Connection then pcall(function()M.Connection:Disconnect()end)end
@@ -28,7 +28,7 @@ if M and not M.Destroyed and M.NativeLayout~=2 then
     env.__ALLEN_DALGONA_MANAGER=nil;M=nil
 end
 if not M or M.Destroyed then
-    M={Controllers={},Context=nil,NextScan=0,Destroyed=false,ConnectionCompat=true,StopsWhenOff=true,OneShotAuto=true,NativeLayout=2}
+    M={Controllers={},Context=nil,NextScan=0,Destroyed=false,ConnectionCompat=true,StopsWhenOff=true,OneShotAuto=true,NativeLayout=2,ImmediateCompletion=true}
     env.__ALLEN_DALGONA_MANAGER=M
     local I={Cookie=3,Outline=6,Player=9,LighterReady=11,LighterModel=12,LighterViewport=13,
         LighterCamera=14,OpenTrack=20,CloseTrack=22,Flame=23,LighterGeneration=24,
@@ -161,9 +161,6 @@ if not M or M.Destroyed then
             for _,c in pairs(self.Controllers) do if c.Enabled then c.Status="Waiting for native cookie controller" end end
             return
         end
-        -- Avoid repeatedly reading native state during the initial wait.
-        if enabled("auto") and not enabled("lighter") and not enabled("anticrack")
-            and os.clock()-context.BoundAt<.35 then return end
         local u=debug.getupvalues(context.Function)
         if u[I.Cookie]~=context.Cookie or u[I.Outline]~=context.Outline
             or u[I.Character]~=context.Character or not targetProgress(u)then
@@ -192,7 +189,7 @@ if not M or M.Destroyed then
             elseif not finite(remaining)or remaining<=0 then
                 c:SetEnabled(false)
                 c.Status="Dalgona timer unavailable or ended"
-            elseif not context.AutoSubmitted and os.clock()-context.BoundAt>=.35 then
+            elseif not context.AutoSubmitted then
                 -- The game's next frame performs its own Completed request, visuals and cleanup.
                 write(context,I.Progress,math.max(u[I.Progress],targetProgress(u)))
                 context.AutoSubmitted=true;c.Requests+=1
