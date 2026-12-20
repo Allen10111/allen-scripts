@@ -15,7 +15,7 @@ control. The hub now uses Rayfield Gen2's stable official library across shared,
 dedicated, and Fearless Contract interfaces. Script Users remains removed, and
 Universal remains limited to unsupported games.
 
-Dalgona's hub page now contains only **Tap**. Lighter and Anti-crack are no
+Dalgona's hub page now contains only **Auto-complete Dalgona**. Lighter and Anti-crack are no
 longer registered as hub features, so saved hub configurations cannot enable
 them. Historical standalone implementations remain archived in the repository.
 
@@ -63,6 +63,15 @@ Game-specific controls are disabled in other games. Mingle and the scrapped auto
 The hub and bundled engines are readable, not obfuscated. Executor support is required; Funky Friday additionally requires Actor execution. Compatibility can change with game updates.
 
 ## Dalgona stability mitigation
+
+**Current rollback:** At the user's request, the completion module is restored
+exactly from the parent of commit `54e8293`, before its first Tap rename. Its
+original 0.35-second wait, total-progress write, and legacy locator are restored.
+Lighter and Anti-crack remain absent from the hub. This is a rollback, not a fix
+for the newer captured controller; that layout is known not to match this older
+locator. Restart Roblox before using the rollback so no newer manager is reused.
+
+The notes below describe the superseded Tap implementation and its investigation.
 
 The supplied Potassium v2.7.4 `DalgonaClient` / `DalgonaReworkV2` dumps were used
 to update all three Dalgona modes and their bundled copies. **Tap to Complete**

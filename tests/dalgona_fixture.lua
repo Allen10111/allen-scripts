@@ -102,68 +102,21 @@ return function(sources)
     local auto=f:Load("auto")
     check(f:Active()==0,"OFF must not install an engine")
     auto:SetEnabled(true)
-    check(f.U[35]==95 and auto.Requests==1,"Ready cookie must submit during the tap without waiting for a heartbeat")
+    check(f.U[35]==0 and auto.Requests==0,"Exact legacy restoration retains its initial wait")
     f:Tick()
-    check(f.U[35]==95,"Completion must use total minus native allowance")
+    check(f.U[35]==100,"Exact legacy restoration writes total progress")
     check(auto.Requests==1 and not auto.Enabled and f:Active()==0,"Completion must be one-shot and stop")
     check(f.U[79]==17.5,"Completion must not alter lighter growth")
     local count=#f.Writes
     f:Tick()
     check(#f.Writes==count,"No writes after completion stops")
-    f=create()
-    local anti=f:Load("anticrack")
-    anti:SetEnabled(true)
-    check(f.U[83]==true and f.U[79]==17.5,"Anti-crack must own guard 83, never growth slot 79")
-    check(f.Fear.Value==0,"Native fear value should be reset")
-    anti:SetEnabled(false)
-    check(f.U[83]==nil and f:Active()==0,"Guard ownership must restore on OFF")
     f=create({Timer=0})
     auto=f:Load("auto");auto:SetEnabled(true);f:Tick()
     check(#f.Writes==0 and not auto.Enabled,"Expired round must not complete")
-    f=create({InvalidLayout=true})
-    auto=f:Load("auto");auto:SetEnabled(true)
-    for _=1,11 do f:Tick()end
-    check(not auto.Enabled and #f.Writes==0 and f:Active()==0,"Unknown layout must stop scanning without writes")
-    f=create()
-    anti=f:Load("anticrack");anti:SetEnabled(true)
-    f.U[36]=math.huge;f:Tick()
-    check(not anti.Enabled and f.U[35]==0 and f:Active()==0,"Changed/nonfinite layout must fail closed")
-    for _,first in ipairs({"auto","lighter","anticrack"})do
-        f=create()
-        local original=f:Load(first)
-        local manager=f.Globals.__ALLEN_DALGONA_MANAGER
-        for _,mode in ipairs({"auto","lighter","anticrack"})do
-            if mode~=first then f:Load(mode)end
-        end
-        check(manager==f.Globals.__ALLEN_DALGONA_MANAGER and not original.Destroyed,
-            "Load order must not replace the corrected manager")
-    end
-    f=create()
-    anti=f:Load("anticrack");anti:SetEnabled(true)
-    local manager=f.Globals.__ALLEN_DALGONA_MANAGER
-    auto=f:Load("auto")
-    check(manager==f.Globals.__ALLEN_DALGONA_MANAGER and anti.Enabled,
-        "Loading completion must not disable active anti-crack")
-    auto:SetEnabled(true);f:Tick()
-    check(not auto.Enabled and anti.Enabled and f:Active()==1,"Completion must preserve separately enabled controls")
-    -- Native completion moves remaining outline parts and increments progress again.
-    f.U[35],f.U[39],f.U[42]=195,true,true
-    f:Tick()
-    check(anti.Enabled,"Finished native overshoot must not be mistaken for a changed layout")
-    anti:SetEnabled(false)
-    check(f:Active()==0 and f.U[83]==nil,"Last control OFF must release everything")
     f=create({RuntimeLayout=true})
     auto=f:Load("auto");auto:SetEnabled(true)
-    check(f.U[36]==28 and f.U[35]==20,"Captured live layout must update current progress, not last-displayed progress")
-    check(auto.Requests==1 and not auto.Enabled and f:Active()==0,"Live-layout submission must be immediate and one-shot")
-    check(#f.Writes==1 and f.Writes[1].Index==36,"Captured layout must write only the validated progress slot")
-    check(f.U[83]==.035 and f.U[80]==nil,"Live radius and lighter-growth slots must remain untouched")
-    for _,mode in ipairs({"anticrack","lighter"})do
-        f=create({RuntimeLayout=true})
-        local state=f:Load(mode);state:SetEnabled(true)
-        check(not state.Enabled and #f.Writes==0 and f:Active()==0,
-            "Unverified live auxiliary handlers must fail closed without writes")
-        check(state.Status:find("Tap only",1,true)~=nil,"Unsupported live handlers must explain their restriction")
-    end
-    print("PASS: "..passed.." Dalgona synthetic checks; no live Roblox or server calls")
+    for _=1,11 do f:Tick()end
+    check(not auto.Enabled and #f.Writes==0 and f:Active()==0,
+        "Known limitation: restored legacy locator cannot match the newer captured layout")
+    print("PASS: "..passed.." legacy restoration checks; newer captured layout remains unsupported")
 end
