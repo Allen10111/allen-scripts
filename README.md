@@ -67,13 +67,20 @@ layout and round timer, then stops its one-shot request. Native completion
 effects, cleanup, and server acceptance remain the game's responsibility; the
 adapter does not fabricate rating samples or issue raw completion remotes.
 
-Anti-crack now owns the verified wrong-click guard at frame upvalue 83. The
-previous index 79 is the rework lighter's numeric growth value; writing a boolean
-there could break native lighter calculations. This is a verified layout
-mismatch, not proof of the reported crash cause. The three modes now use the
-same manager version regardless of load order. Old active managers are retired
-when a corrected mode is loaded. Synthetic fixtures cover threshold behavior,
-guard restoration, expired timers, invalid layouts, and load order.
+The later live `DalgonaRuntimeLayout` report did not match the decompiler's
+capture ordering. A second, explicitly validated layout now maps the outline
+to slot 7, player to 10, character to 28, progress/total/allowance to 36/37/38,
+and the native remote to 46. With the reported 20/30/2 values, Tap writes 28
+to progress, not to the last-displayed progress counter.
+
+That report ends with a numeric radius at slot 83; it does not identify the
+trailing wrong-click guard. Consequently **Lighter and Anti-crack stop without
+writes on this new layout** until their own live handlers can be validated.
+The legacy layout remains separately recognized, with its previous controls.
+No live radius or presumed guard slot is modified by the new Tap path.
+These findings are not proof of the reported crash cause. The three modes use
+the same manager version regardless of load order, and obsolete managers are
+retired when a corrected mode is loaded.
 
 Auto-complete now stops itself after one completion request, an already-finished
 cookie, or an expired round timer. Press its button again for another cookie.

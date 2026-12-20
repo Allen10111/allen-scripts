@@ -49,6 +49,15 @@ return function(sources)
         }
         if options.InvalidLayout then u[78]={}end
         local crackValues={[4]=0,[5]=fear,[10]=remote,[15]=cookie,[18]=outline}
+        if options.RuntimeLayout then
+            local shifted={}
+            for index,value in pairs(u)do shifted[index>=6 and index+1 or index]=value end
+            u=shifted
+            u[6]={}
+            u[35],u[36],u[37],u[38]=20,20,30,2
+            u[78]=object("Model","CircleOutline")
+            u[80],u[81],u[82],u[83]=nil,.02,.02,.035
+        end
         frames[frame],frames[crack],frames[close]=u,crackValues,{}
         local descriptor={Function=frame,Connected=true}
         local fakeDebug={}
@@ -143,5 +152,18 @@ return function(sources)
     check(anti.Enabled,"Finished native overshoot must not be mistaken for a changed layout")
     anti:SetEnabled(false)
     check(f:Active()==0 and f.U[83]==nil,"Last control OFF must release everything")
+    f=create({RuntimeLayout=true})
+    auto=f:Load("auto");auto:SetEnabled(true)
+    check(f.U[36]==28 and f.U[35]==20,"Captured live layout must update current progress, not last-displayed progress")
+    check(auto.Requests==1 and not auto.Enabled and f:Active()==0,"Live-layout submission must be immediate and one-shot")
+    check(#f.Writes==1 and f.Writes[1].Index==36,"Captured layout must write only the validated progress slot")
+    check(f.U[83]==.035 and f.U[80]==nil,"Live radius and lighter-growth slots must remain untouched")
+    for _,mode in ipairs({"anticrack","lighter"})do
+        f=create({RuntimeLayout=true})
+        local state=f:Load(mode);state:SetEnabled(true)
+        check(not state.Enabled and #f.Writes==0 and f:Active()==0,
+            "Unverified live auxiliary handlers must fail closed without writes")
+        check(state.Status:find("Tap only",1,true)~=nil,"Unsupported live handlers must explain their restriction")
+    end
     print("PASS: "..passed.." Dalgona synthetic checks; no live Roblox or server calls")
 end

@@ -27801,7 +27801,7 @@ local function connectionAlive(connection)
     return not ok or value~=false
 end
 local M=env.__ALLEN_DALGONA_MANAGER
-if M and not M.Destroyed and (M.NativeLayout~=2 or not M.ImmediateCompletion) then
+if M and not M.Destroyed and (M.NativeLayout~=3 or not M.ImmediateCompletion) then
     M.Destroyed=true
     pcall(M.DropContext,M)
     if M.Connection then pcall(function()M.Connection:Disconnect()end)end
@@ -27813,13 +27813,20 @@ if M and not M.Destroyed and (M.NativeLayout~=2 or not M.ImmediateCompletion) th
     env.__ALLEN_DALGONA_MANAGER=nil;M=nil
 end
 if not M or M.Destroyed then
-    M={Controllers={},Context=nil,NextScan=0,Destroyed=false,ConnectionCompat=true,StopsWhenOff=true,OneShotAuto=true,NativeLayout=2,ImmediateCompletion=true}
+    M={Controllers={},Context=nil,NextScan=0,Destroyed=false,ConnectionCompat=true,StopsWhenOff=true,OneShotAuto=true,NativeLayout=3,ImmediateCompletion=true}
     env.__ALLEN_DALGONA_MANAGER=M
     local I={Cookie=3,Outline=6,Player=9,LighterReady=11,LighterModel=12,LighterViewport=13,
         LighterCamera=14,OpenTrack=20,CloseTrack=22,Flame=23,LighterGeneration=24,
         LighterOpen=25,Character=27,Progress=35,Total=36,Allowance=37,Finishing=39,
         Cracks=40,CrackFunction=41,Completed=42,Remote=45,CloseLighter=65,Rework=78,Guard=83}
-    -- Potassium v2.7.4 DalgonaClient: slot 79 is lighter growth, NOT a boolean guard.
+    local legacyLayout=I
+    -- Observed live layout, not the ordering in decompiler upvalue comments.
+    -- The trailing crack guard was absent from the report; do not guess it.
+    local runtimeLayout={Cookie=3,Outline=7,Player=10,LighterReady=12,LighterModel=13,
+        LighterViewport=14,LighterCamera=15,OpenTrack=21,CloseTrack=23,Flame=24,
+        LighterGeneration=25,LighterOpen=26,Character=28,Progress=36,Total=37,
+        Allowance=38,Finishing=40,Cracks=41,CrackFunction=42,Completed=43,Remote=46,
+        CloseLighter=66,Rework=79,Guard=false,AutoOnly=true}
     local function finite(value)
         return type(value)=="number"and value==value and math.abs(value)<math.huge
     end
@@ -27899,6 +27906,9 @@ if not M or M.Destroyed then
                 local ok,source=pcall(debug.info,f,"s")
                 if ok and tostring(source):find("DalgonaClient",1,true) then
                     local success,u=pcall(debug.getupvalues,f)
+                    if success and type(u)=="table"then
+                        I=u[10]==LP and u[28]==LP.Character and is(u[7],"Model")and runtimeLayout or legacyLayout
+                    end
                     if success and is(u[I.Cookie],"Model") and is(u[I.Outline],"Model")
                         and u[I.Outline].Name==u[I.Cookie].Name.."Outline" and u[I.Player]==LP
                         and u[I.Character]==LP.Character and is(u[I.Remote],"RemoteEvent")
@@ -27907,10 +27917,10 @@ if not M or M.Destroyed then
                         and type(u[I.Rework].Distance)=="function"and type(u[I.Rework].LighterRadius)=="function"
                         and (u[I.Guard]==nil or type(u[I.Guard])=="boolean")
                         and type(u[I.CloseLighter])=="function" and type(u[I.LighterGeneration])=="number" then
-                        local crack=debug.getupvalues(u[I.CrackFunction])
+                        local crack=I.AutoOnly and {}or debug.getupvalues(u[I.CrackFunction])
                         -- A second closure validates the same outline, cookie, crack counter and remote.
-                        if crack[15]==u[I.Cookie] and crack[18]==u[I.Outline] and crack[10]==u[I.Remote]
-                            and crack[4]==u[I.Cracks] and crack[1]==u[I.Guard] then
+                        if I.AutoOnly or (crack[15]==u[I.Cookie] and crack[18]==u[I.Outline] and crack[10]==u[I.Remote]
+                            and crack[4]==u[I.Cracks] and crack[1]==u[I.Guard])then
                             return {Function=f,Connection=connection,Cookie=u[I.Cookie],Outline=u[I.Outline],
                                 Character=u[I.Character],Shape=u[I.Cookie].Name,BoundAt=os.clock(),
                                 Fear=is(crack[5],"NumberValue") and crack[5] or nil,AutoSubmitted=false}
@@ -27945,6 +27955,16 @@ if not M or M.Destroyed then
         if not context then
             for _,c in pairs(self.Controllers) do if c.Enabled then c.Status="Waiting for native cookie controller" end end
             return
+        end
+        if I.AutoOnly then
+            for _,mode in ipairs({"lighter","anticrack"})do
+                local c=self.Controllers[mode]
+                if c and c.Enabled then
+                    c:SetEnabled(false)
+                    c.Status="Stopped: this live layout is verified for Tap only"
+                end
+            end
+            if not enabled("auto")then return end
         end
         local u=debug.getupvalues(context.Function)
         if u[I.Cookie]~=context.Cookie or u[I.Outline]~=context.Outline
@@ -28066,7 +28086,7 @@ local function connectionAlive(connection)
     return not ok or value~=false
 end
 local M=env.__ALLEN_DALGONA_MANAGER
-if M and not M.Destroyed and (M.NativeLayout~=2 or not M.ImmediateCompletion) then
+if M and not M.Destroyed and (M.NativeLayout~=3 or not M.ImmediateCompletion) then
     M.Destroyed=true
     pcall(M.DropContext,M)
     if M.Connection then pcall(function()M.Connection:Disconnect()end)end
@@ -28078,13 +28098,20 @@ if M and not M.Destroyed and (M.NativeLayout~=2 or not M.ImmediateCompletion) th
     env.__ALLEN_DALGONA_MANAGER=nil;M=nil
 end
 if not M or M.Destroyed then
-    M={Controllers={},Context=nil,NextScan=0,Destroyed=false,ConnectionCompat=true,StopsWhenOff=true,OneShotAuto=true,NativeLayout=2,ImmediateCompletion=true}
+    M={Controllers={},Context=nil,NextScan=0,Destroyed=false,ConnectionCompat=true,StopsWhenOff=true,OneShotAuto=true,NativeLayout=3,ImmediateCompletion=true}
     env.__ALLEN_DALGONA_MANAGER=M
     local I={Cookie=3,Outline=6,Player=9,LighterReady=11,LighterModel=12,LighterViewport=13,
         LighterCamera=14,OpenTrack=20,CloseTrack=22,Flame=23,LighterGeneration=24,
         LighterOpen=25,Character=27,Progress=35,Total=36,Allowance=37,Finishing=39,
         Cracks=40,CrackFunction=41,Completed=42,Remote=45,CloseLighter=65,Rework=78,Guard=83}
-    -- Potassium v2.7.4 DalgonaClient: slot 79 is lighter growth, NOT a boolean guard.
+    local legacyLayout=I
+    -- Observed live layout, not the ordering in decompiler upvalue comments.
+    -- The trailing crack guard was absent from the report; do not guess it.
+    local runtimeLayout={Cookie=3,Outline=7,Player=10,LighterReady=12,LighterModel=13,
+        LighterViewport=14,LighterCamera=15,OpenTrack=21,CloseTrack=23,Flame=24,
+        LighterGeneration=25,LighterOpen=26,Character=28,Progress=36,Total=37,
+        Allowance=38,Finishing=40,Cracks=41,CrackFunction=42,Completed=43,Remote=46,
+        CloseLighter=66,Rework=79,Guard=false,AutoOnly=true}
     local function finite(value)
         return type(value)=="number"and value==value and math.abs(value)<math.huge
     end
@@ -28164,6 +28191,9 @@ if not M or M.Destroyed then
                 local ok,source=pcall(debug.info,f,"s")
                 if ok and tostring(source):find("DalgonaClient",1,true) then
                     local success,u=pcall(debug.getupvalues,f)
+                    if success and type(u)=="table"then
+                        I=u[10]==LP and u[28]==LP.Character and is(u[7],"Model")and runtimeLayout or legacyLayout
+                    end
                     if success and is(u[I.Cookie],"Model") and is(u[I.Outline],"Model")
                         and u[I.Outline].Name==u[I.Cookie].Name.."Outline" and u[I.Player]==LP
                         and u[I.Character]==LP.Character and is(u[I.Remote],"RemoteEvent")
@@ -28172,10 +28202,10 @@ if not M or M.Destroyed then
                         and type(u[I.Rework].Distance)=="function"and type(u[I.Rework].LighterRadius)=="function"
                         and (u[I.Guard]==nil or type(u[I.Guard])=="boolean")
                         and type(u[I.CloseLighter])=="function" and type(u[I.LighterGeneration])=="number" then
-                        local crack=debug.getupvalues(u[I.CrackFunction])
+                        local crack=I.AutoOnly and {}or debug.getupvalues(u[I.CrackFunction])
                         -- A second closure validates the same outline, cookie, crack counter and remote.
-                        if crack[15]==u[I.Cookie] and crack[18]==u[I.Outline] and crack[10]==u[I.Remote]
-                            and crack[4]==u[I.Cracks] and crack[1]==u[I.Guard] then
+                        if I.AutoOnly or (crack[15]==u[I.Cookie] and crack[18]==u[I.Outline] and crack[10]==u[I.Remote]
+                            and crack[4]==u[I.Cracks] and crack[1]==u[I.Guard])then
                             return {Function=f,Connection=connection,Cookie=u[I.Cookie],Outline=u[I.Outline],
                                 Character=u[I.Character],Shape=u[I.Cookie].Name,BoundAt=os.clock(),
                                 Fear=is(crack[5],"NumberValue") and crack[5] or nil,AutoSubmitted=false}
@@ -28210,6 +28240,16 @@ if not M or M.Destroyed then
         if not context then
             for _,c in pairs(self.Controllers) do if c.Enabled then c.Status="Waiting for native cookie controller" end end
             return
+        end
+        if I.AutoOnly then
+            for _,mode in ipairs({"lighter","anticrack"})do
+                local c=self.Controllers[mode]
+                if c and c.Enabled then
+                    c:SetEnabled(false)
+                    c.Status="Stopped: this live layout is verified for Tap only"
+                end
+            end
+            if not enabled("auto")then return end
         end
         local u=debug.getupvalues(context.Function)
         if u[I.Cookie]~=context.Cookie or u[I.Outline]~=context.Outline
@@ -28331,7 +28371,7 @@ local function connectionAlive(connection)
     return not ok or value~=false
 end
 local M=env.__ALLEN_DALGONA_MANAGER
-if M and not M.Destroyed and (M.NativeLayout~=2 or not M.ImmediateCompletion) then
+if M and not M.Destroyed and (M.NativeLayout~=3 or not M.ImmediateCompletion) then
     M.Destroyed=true
     pcall(M.DropContext,M)
     if M.Connection then pcall(function()M.Connection:Disconnect()end)end
@@ -28343,13 +28383,20 @@ if M and not M.Destroyed and (M.NativeLayout~=2 or not M.ImmediateCompletion) th
     env.__ALLEN_DALGONA_MANAGER=nil;M=nil
 end
 if not M or M.Destroyed then
-    M={Controllers={},Context=nil,NextScan=0,Destroyed=false,ConnectionCompat=true,StopsWhenOff=true,OneShotAuto=true,NativeLayout=2,ImmediateCompletion=true}
+    M={Controllers={},Context=nil,NextScan=0,Destroyed=false,ConnectionCompat=true,StopsWhenOff=true,OneShotAuto=true,NativeLayout=3,ImmediateCompletion=true}
     env.__ALLEN_DALGONA_MANAGER=M
     local I={Cookie=3,Outline=6,Player=9,LighterReady=11,LighterModel=12,LighterViewport=13,
         LighterCamera=14,OpenTrack=20,CloseTrack=22,Flame=23,LighterGeneration=24,
         LighterOpen=25,Character=27,Progress=35,Total=36,Allowance=37,Finishing=39,
         Cracks=40,CrackFunction=41,Completed=42,Remote=45,CloseLighter=65,Rework=78,Guard=83}
-    -- Potassium v2.7.4 DalgonaClient: slot 79 is lighter growth, NOT a boolean guard.
+    local legacyLayout=I
+    -- Observed live layout, not the ordering in decompiler upvalue comments.
+    -- The trailing crack guard was absent from the report; do not guess it.
+    local runtimeLayout={Cookie=3,Outline=7,Player=10,LighterReady=12,LighterModel=13,
+        LighterViewport=14,LighterCamera=15,OpenTrack=21,CloseTrack=23,Flame=24,
+        LighterGeneration=25,LighterOpen=26,Character=28,Progress=36,Total=37,
+        Allowance=38,Finishing=40,Cracks=41,CrackFunction=42,Completed=43,Remote=46,
+        CloseLighter=66,Rework=79,Guard=false,AutoOnly=true}
     local function finite(value)
         return type(value)=="number"and value==value and math.abs(value)<math.huge
     end
@@ -28429,6 +28476,9 @@ if not M or M.Destroyed then
                 local ok,source=pcall(debug.info,f,"s")
                 if ok and tostring(source):find("DalgonaClient",1,true) then
                     local success,u=pcall(debug.getupvalues,f)
+                    if success and type(u)=="table"then
+                        I=u[10]==LP and u[28]==LP.Character and is(u[7],"Model")and runtimeLayout or legacyLayout
+                    end
                     if success and is(u[I.Cookie],"Model") and is(u[I.Outline],"Model")
                         and u[I.Outline].Name==u[I.Cookie].Name.."Outline" and u[I.Player]==LP
                         and u[I.Character]==LP.Character and is(u[I.Remote],"RemoteEvent")
@@ -28437,10 +28487,10 @@ if not M or M.Destroyed then
                         and type(u[I.Rework].Distance)=="function"and type(u[I.Rework].LighterRadius)=="function"
                         and (u[I.Guard]==nil or type(u[I.Guard])=="boolean")
                         and type(u[I.CloseLighter])=="function" and type(u[I.LighterGeneration])=="number" then
-                        local crack=debug.getupvalues(u[I.CrackFunction])
+                        local crack=I.AutoOnly and {}or debug.getupvalues(u[I.CrackFunction])
                         -- A second closure validates the same outline, cookie, crack counter and remote.
-                        if crack[15]==u[I.Cookie] and crack[18]==u[I.Outline] and crack[10]==u[I.Remote]
-                            and crack[4]==u[I.Cracks] and crack[1]==u[I.Guard] then
+                        if I.AutoOnly or (crack[15]==u[I.Cookie] and crack[18]==u[I.Outline] and crack[10]==u[I.Remote]
+                            and crack[4]==u[I.Cracks] and crack[1]==u[I.Guard])then
                             return {Function=f,Connection=connection,Cookie=u[I.Cookie],Outline=u[I.Outline],
                                 Character=u[I.Character],Shape=u[I.Cookie].Name,BoundAt=os.clock(),
                                 Fear=is(crack[5],"NumberValue") and crack[5] or nil,AutoSubmitted=false}
@@ -28475,6 +28525,16 @@ if not M or M.Destroyed then
         if not context then
             for _,c in pairs(self.Controllers) do if c.Enabled then c.Status="Waiting for native cookie controller" end end
             return
+        end
+        if I.AutoOnly then
+            for _,mode in ipairs({"lighter","anticrack"})do
+                local c=self.Controllers[mode]
+                if c and c.Enabled then
+                    c:SetEnabled(false)
+                    c.Status="Stopped: this live layout is verified for Tap only"
+                end
+            end
+            if not enabled("auto")then return end
         end
         local u=debug.getupvalues(context.Function)
         if u[I.Cookie]~=context.Cookie or u[I.Outline]~=context.Outline

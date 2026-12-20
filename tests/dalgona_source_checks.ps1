@@ -8,12 +8,14 @@ if ($match.Groups[1].Value.Trim() -cne $standalone) {
     throw 'Standalone and bundled Auto-complete sources differ'
 }
 foreach ($required in @(
-    'M.NativeLayout~=2',
+    'M.NativeLayout~=3',
     'if c.ScanAttempts>10 then',
     'self.NextScan=os.clock()+1;self.Context=scan()',
     'elseif not context.AutoSubmitted then',
     'self.ScanAttempts=0',
     'Rework=78,Guard=83',
+    'Character=28,Progress=36,Total=37',
+    'CloseLighter=66,Rework=79,Guard=false,AutoOnly=true',
     'allowance~=math.ceil(total*.05)',
     'write(context,I.Progress,math.max(u[I.Progress],targetProgress(u)))'
 )) {
