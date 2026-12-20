@@ -64,14 +64,18 @@ The hub and bundled engines are readable, not obfuscated. Executor support is re
 
 ## Dalgona stability mitigation
 
-**Current rollback:** At the user's request, the completion module is restored
-exactly from the parent of commit `54e8293`, before its first Tap rename. Its
-original 0.35-second wait, total-progress write, and legacy locator are restored.
-Lighter and Anti-crack remain absent from the hub. This is a rollback, not a fix
-for the newer captured controller; that layout is known not to match this older
-locator. Restart Roblox before using the rollback so no newer manager is reused.
+**Current completion-only implementation:** The rollback reintroduced the known
+outline-slot mismatch. Autocomplete now recognizes both the legacy and captured
+live counter layouts, validates the live cookie models, current player and
+character, native remote, visible native progress UI, and numeric counts, then
+writes only the completion progress counter. It no longer requires lighter,
+crack, or rework-helper captures. Descriptor `Connected` metadata is not treated
+as proof of native liveness; the live UI and object identities are checked.
+There is no artificial completion wait. Rejected captures report a diagnostic
+code instead of the generic waiting message. Lighter and Anti-crack remain
+absent from the hub. Successful end-to-end gameplay still requires live testing.
 
-The notes below describe the superseded Tap implementation and its investigation.
+The notes below describe earlier implementations and their investigation.
 
 The supplied Potassium v2.7.4 `DalgonaClient` / `DalgonaReworkV2` dumps were used
 to update all three Dalgona modes and their bundled copies. **Tap to Complete**

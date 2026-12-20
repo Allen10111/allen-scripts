@@ -11,12 +11,13 @@ if ($match.Groups[1].Value.Trim() -cne $standalone) {
     throw 'Standalone and bundled Auto-complete sources differ'
 }
 foreach ($required in @(
-    'not M.OneShotAuto',
+    'not M.CompletionOnly',
     'if c.ScanAttempts>10 then',
     'self.NextScan=os.clock()+1;self.Context=scan()',
-    'elseif not context.AutoSubmitted and os.clock()-context.BoundAt>=.35 then',
+    'elseif not context.AutoSubmitted then',
     'self.ScanAttempts=0',
-    'write(context,I.Progress,u[I.Total])'
+    'Progress=36,Total=37,Allowance=38',
+    'write(context,I.Progress,math.max(u[I.Progress],target))'
 )) {
     if (-not $standalone.Contains($required)) { throw "Missing guard: $required" }
 }
@@ -24,7 +25,10 @@ $completion = [regex]::Escape('context.AutoSubmitted=true;c.Requests+=1') + '\s*
 if ($standalone -notmatch $completion) {
     throw 'Completion must stop Auto-complete immediately after submission'
 }
-Write-Output 'PASS: restored legacy source parity, scan limits, original timing, reset, and completion stop.'
+if ($standalone -match 'releaseGuard|releaseLighter|CrackFunction|GetRadii|LighterGeneration|BoundAt') {
+    throw 'Completion must not depend on removed auxiliary controls or artificial waits'
+}
+Write-Output 'PASS: completion-only source parity, live layout, scan limits, immediate submission, and stop.'
 foreach ($entry in @(
     @('DalgonaLighter','ink_dalgona_lighter.lua'),
     @('DalgonaAntiCrack','ink_dalgona_anticrack.lua')

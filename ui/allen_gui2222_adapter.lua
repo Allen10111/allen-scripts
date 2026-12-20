@@ -108,7 +108,7 @@ do
             if feature.Id=="dalgonaauto"and (result.Requests or 0)>(q.Requests or 0)then
                 notify("Completion requested · waiting for the game","success")
             elseif result.Enabled then
-                notify("Working · "..tostring(result.Status or "Enabled"),"success")
+                notify(tostring(result.Status or "Started"),"info")
             else
                 notify("Could not start · "..tostring(result.Status or note or "Try again"),"error")
             end

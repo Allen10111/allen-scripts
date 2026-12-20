@@ -9,15 +9,17 @@ return function(sources)
         local globals={}
         local frames={}
         local function object(class,name)
-            local obj={ClassName=class,Name=name,Parent={}}
-            function obj:IsA(expected)return self.ClassName==expected end
+            local obj={ClassName=class,Name=name,Parent={},Visible=true}
+            function obj:IsA(expected)return self.ClassName==expected or expected=="GuiObject"and self.ClassName=="ImageLabel"end
             return obj
         end
         local character=object("Model","Character")
         local humanoid={Health=100}
         function character:FindFirstChildOfClass(class)if class=="Humanoid"then return humanoid end end
         function character:FindFirstChild()return nil end
+        local playerGui=object("PlayerGui","PlayerGui")
         local player={Character=character,Attributes={}}
+        function player:FindFirstChildOfClass(class)if class=="PlayerGui"then return playerGui end end
         function player:GetAttribute(key)return self.Attributes[key]end
         function player:SetAttribute(key,value)self.Attributes[key]=value end
         local run={RenderStepped={},Heartbeat={Connections={}}}
@@ -40,10 +42,14 @@ return function(sources)
         local cookie=object("Model","Circle")
         local outline=object("Model","CircleOutline")
         local remote=object("RemoteEvent","NativeRemote")
+        if options.RemovedRemote then remote.Parent=nil end
         function remote:FireServer()error("Adapter must never send raw completion requests")end
+        local bar=object("ImageLabel","ProgressBar")
+        bar.Parent=playerGui
+        if options.HiddenUI then bar.Visible=false end
         local u={
             [3]=cookie,[6]=outline,[9]=player,[11]=false,[24]=0,[27]=character,
-            [35]=0,[36]=100,[37]=5,[40]=0,[41]=crack,[45]=remote,[65]=close,
+            [35]=0,[36]=100,[37]=5,[38]=bar,[40]=0,[41]=crack,[45]=remote,[65]=close,
             [78]={GetRadii=function()end,Distance=function()end,LighterRadius=function()end},
             [79]=17.5,
         }
@@ -57,9 +63,18 @@ return function(sources)
             u[35],u[36],u[37],u[38]=20,20,30,2
             u[78]=object("Model","CircleOutline")
             u[80],u[81],u[82],u[83]=nil,.02,.02,.035
+            if options.Total then
+                u[35],u[36],u[37],u[38]=0,0,options.Total,math.ceil(options.Total*.05)
+            end
         end
+        if options.Shape then cookie.Name=options.Shape;outline.Name=options.Shape.."Outline"end
+        if options.NoAuxiliary then
+            for _,index in ipairs({25,42,66,79})do u[index]=nil end
+        end
+        if options.InvalidCounts then u[options.RuntimeLayout and 36 or 35]=0/0 end
+        if options.ForeignCharacter then u[options.RuntimeLayout and 28 or 27]=object("Model","OtherCharacter")end
         frames[frame],frames[crack],frames[close]=u,crackValues,{}
-        local descriptor={Function=frame,Connected=true}
+        local descriptor={Function=frame,Connected=not options.DescriptorFalse}
         local fakeDebug={}
         function fakeDebug.info()return "ReplicatedStorage.Modules.Games.DalgonaClient"end
         function fakeDebug.getupvalues(fn)return assert(frames[fn],"Unexpected native closure")end
@@ -102,9 +117,9 @@ return function(sources)
     local auto=f:Load("auto")
     check(f:Active()==0,"OFF must not install an engine")
     auto:SetEnabled(true)
-    check(f.U[35]==0 and auto.Requests==0,"Exact legacy restoration retains its initial wait")
+    check(f.U[35]==95 and auto.Requests==1,"Ready legacy-layout cookie must submit immediately")
     f:Tick()
-    check(f.U[35]==100,"Exact legacy restoration writes total progress")
+    check(f.U[35]==95,"Completion uses native total minus allowance")
     check(auto.Requests==1 and not auto.Enabled and f:Active()==0,"Completion must be one-shot and stop")
     check(f.U[79]==17.5,"Completion must not alter lighter growth")
     local count=#f.Writes
@@ -115,8 +130,37 @@ return function(sources)
     check(#f.Writes==0 and not auto.Enabled,"Expired round must not complete")
     f=create({RuntimeLayout=true})
     auto=f:Load("auto");auto:SetEnabled(true)
+    check(f.U[36]==28 and f.U[35]==20 and auto.Requests==1,"Captured live counters must target the correct progress slot")
+    check(#f.Writes==1 and f.Writes[1].Index==36 and f:Active()==0,"Live completion must only write progress and stop")
+    for _,case in ipairs({
+        {Shape="CircleRW",Total=30},{Shape="TriangleRW",Total=60},
+        {Shape="UmbrellaRW",Total=120},{Shape="Monalisa Figure",Total=1000},
+    })do
+        f=create({RuntimeLayout=true,Shape=case.Shape,Total=case.Total})
+        auto=f:Load("auto");auto:SetEnabled(true)
+        check(f.U[36]==case.Total-math.ceil(case.Total*.05)and auto.Requests==1,
+            "Completion must derive each cookie's total dynamically: "..case.Shape)
+    end
+    f=create({RuntimeLayout=true,NoAuxiliary=true,DescriptorFalse=true})
+    auto=f:Load("auto");auto:SetEnabled(true)
+    check(auto.Requests==1 and f.U[36]==28,"Valid active cookie must not depend on auxiliary handlers or descriptor metadata")
+    f=create({RuntimeLayout=true,HiddenUI=true})
+    auto=f:Load("auto");auto:SetEnabled(true)
     for _=1,11 do f:Tick()end
-    check(not auto.Enabled and #f.Writes==0 and f:Active()==0,
-        "Known limitation: restored legacy locator cannot match the newer captured layout")
-    print("PASS: "..passed.." legacy restoration checks; newer captured layout remains unsupported")
+    check(#f.Writes==0 and not auto.Enabled and f:Active()==0,"Hidden or stale native progress UI must not complete")
+    check(auto.Status:find("D10",1,true)~=nil,"Locator failure must identify the rejected check")
+    for _,case in ipairs({
+        {Option="RemovedRemote",Code="D09"},
+        {Option="InvalidCounts",Code="D11"},
+        {Option="ForeignCharacter",Code="D07"},
+    })do
+        local options={RuntimeLayout=true}
+        options[case.Option]=true
+        f=create(options)
+        auto=f:Load("auto");auto:SetEnabled(true)
+        for _=1,11 do f:Tick()end
+        check(#f.Writes==0 and not auto.Enabled and f:Active()==0 and auto.Status:find(case.Code,1,true),
+            "Relevant completion safety check must remain enforced: "..case.Option)
+    end
+    print("PASS: "..passed.." completion-only checks; no live Roblox or server calls")
 end

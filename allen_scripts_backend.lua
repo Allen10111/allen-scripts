@@ -27784,7 +27784,7 @@ return State
 
 DalgonaAuto=[====[
 local MODE="auto"
--- Headless Dalgona controls. MODE is supplied by the hub build.
+-- Completion-only Dalgona controller. No lighter or anti-crack writes.
 -- Uses the validated native Dalgona frame; no remote hooks or input injection.
 assert(game.GameId==7008097940,"Open Ink Game to use Dalgona")
 assert(type(getconnections)=="function" and debug and type(debug.getupvalues)=="function"
@@ -27794,14 +27794,8 @@ local env=getgenv()
 local Players=game:GetService("Players")
 local LP=Players.LocalPlayer
 local RunService=game:GetService("RunService")
-local function connectionAlive(connection)
-    if not connection then return false end
-    local ok,value=pcall(function()return connection.Connected end)
-    -- Executor descriptors may omit Connected; the native cookie is validated below.
-    return not ok or value~=false
-end
 local M=env.__ALLEN_DALGONA_MANAGER
-if M and not M.Destroyed and (not M.ConnectionCompat or not M.StopsWhenOff or not M.OneShotAuto) then
+if M and not M.Destroyed and not M.CompletionOnly then
     M.Destroyed=true
     pcall(M.DropContext,M)
     if M.Connection then pcall(function()M.Connection:Disconnect()end)end
@@ -27813,14 +27807,46 @@ if M and not M.Destroyed and (not M.ConnectionCompat or not M.StopsWhenOff or no
     env.__ALLEN_DALGONA_MANAGER=nil;M=nil
 end
 if not M or M.Destroyed then
-    M={Controllers={},Context=nil,NextScan=0,Destroyed=false,ConnectionCompat=true,StopsWhenOff=true,OneShotAuto=true}
+    M={Controllers={},Context=nil,NextScan=0,Destroyed=false,CompletionOnly=true}
     env.__ALLEN_DALGONA_MANAGER=M
-    local I={Cookie=3,Outline=6,Player=9,LighterReady=11,LighterModel=12,LighterViewport=13,
-        LighterCamera=14,OpenTrack=20,CloseTrack=22,Flame=23,LighterGeneration=24,
-        LighterOpen=25,Character=27,Progress=35,Total=36,Allowance=37,Finishing=39,
-        Cracks=40,CrackFunction=41,Completed=42,Remote=45,CloseLighter=65,Guard=79}
+    local legacy={Name="legacy",Cookie=3,Outline=6,Player=9,Character=27,
+        Progress=35,Total=36,Allowance=37,Bar=38,Finishing=39,Completed=42,Remote=45}
+    local live={Name="captured-live",Cookie=3,Outline=7,Player=10,Character=28,
+        Progress=36,Total=37,Allowance=38,Bar=39,Finishing=40,Completed=43,Remote=46}
+    local I=live
     local function is(value,class)
         return typeof(value)=="Instance" and value:IsA(class)
+    end
+    local function visible(bar)
+        local playerGui=LP:FindFirstChildOfClass("PlayerGui")
+        if not playerGui then return false end
+        while bar and bar~=playerGui do
+            if is(bar,"GuiObject")and not bar.Visible then return false end
+            if is(bar,"ScreenGui")and not bar.Enabled then return false end
+            bar=bar.Parent
+        end
+        return bar==playerGui
+    end
+    local function finite(value)
+        return type(value)=="number"and value==value and math.abs(value)<math.huge
+    end
+    local function validate(u)
+        if type(u)~="table"then return nil,"D03: unreadable frame values"end
+        if not is(u[I.Cookie],"Model")or not is(u[I.Outline],"Model")then return nil,"D04: cookie/outline models mismatch"end
+        if not u[I.Cookie].Parent or not u[I.Outline].Parent then return nil,"D05: cookie removed"end
+        if u[I.Outline].Name~=u[I.Cookie].Name.."Outline"then return nil,"D06: outline name mismatch"end
+        if u[I.Player]~=LP or u[I.Character]~=LP.Character then return nil,"D07: player/character mismatch"end
+        if not is(u[I.Remote],"RemoteEvent")or not u[I.Remote].Parent then return nil,"D09: native remote mismatch"end
+        if (u[I.Finishing]~=nil and type(u[I.Finishing])~="boolean")
+            or (u[I.Completed]~=nil and type(u[I.Completed])~="boolean")then return nil,"D13: native finish flags mismatch"end
+        if not is(u[I.Bar],"GuiObject")or not visible(u[I.Bar])then return nil,"D10: native progress UI not visible"end
+        local progress,total,allowance=u[I.Progress],u[I.Total],u[I.Allowance]
+        if not finite(progress)or not finite(total)or not finite(allowance)
+            or total<=0 or total%1~=0 or allowance%1~=0 or allowance<0 or allowance>=total
+            or progress<0 or (progress>total and not(u[I.Finishing]or u[I.Completed]))then
+            return nil,"D11: invalid native progress counts"
+        end
+        return total-allowance
     end
     local function enabled(mode)
         local c=M.Controllers[mode];return c and c.Enabled and not c.Destroyed
@@ -27836,93 +27862,54 @@ if not M or M.Destroyed then
         debug.setupvalue(context.Function,index,value)
     end
     local function valid(context)
-        return context and connectionAlive(context.Connection) and context.Cookie.Parent and context.Outline.Parent
+        return context and context.Cookie.Parent and context.Outline.Parent
             and context.Character==LP.Character
     end
-    local function releaseGuard(context)
-        if context and context.GuardOwned then
-            local ok,u=pcall(debug.getupvalues,context.Function)
-            if ok and u[I.Guard]==true then pcall(write,context,I.Guard,context.OriginalGuard) end
-            context.GuardOwned=false
-        end
-    end
-    local function releaseLighter(context)
-        if M.LighterSet then
-            if LP:GetAttribute("HasLighter")==true then LP:SetAttribute("HasLighter",M.OriginalLighter) end
-            M.LighterSet=false;M.OriginalLighter=nil
-        end
-        if not context or not context.LighterOwned then return end
-        context.LighterOwned=false
-        -- Invalidate native animation timers before clearing our temporary lighter.
-        local u=debug.getupvalues(context.Function)
-        write(context,I.LighterGeneration,(u[I.LighterGeneration] or 0)+2)
-        write(context,I.LighterOpen,nil)
-        local close=u[I.CloseLighter]
-        if type(close)=="function" then
-            local values=debug.getupvalues(close)
-            local sound=values[8] -- u62, validated against the native close-lighter closure.
-            if is(sound,"Sound") then sound:Stop();sound:Destroy();debug.setupvalue(close,8,nil) end
-        end
-        for _,index in ipairs({I.OpenTrack,I.CloseTrack}) do
-            local track=u[index]
-            if is(track,"AnimationTrack") then track:Stop(0);track:Destroy() end
-            write(context,index,nil)
-        end
-        for _,index in ipairs({I.LighterModel,I.LighterViewport,I.LighterCamera,I.Flame}) do
-            local object=u[index]
-            if typeof(object)=="Instance" then object:Destroy() end
-            write(context,index,nil)
-        end
-        write(context,I.LighterReady,nil)
-    end
     function M:DropContext()
-        local context=self.Context
-        pcall(releaseGuard,context);pcall(releaseLighter,context)
         self.Context=nil
     end
     local function scan()
+        M.ScanReason="D01: no DalgonaClient frame callback found"
         for _,connection in ipairs(getconnections(RunService.RenderStepped)) do
             local readable,f=pcall(function()return connection.Function end)
-            if readable and type(f)=="function" and connectionAlive(connection) then
+            -- Descriptor Connected metadata is not authoritative in every executor.
+            -- Validate live models, owner, visible native UI, and counters instead.
+            if readable and type(f)=="function" then
                 local ok,source=pcall(debug.info,f,"s")
                 if ok and tostring(source):find("DalgonaClient",1,true) then
                     local success,u=pcall(debug.getupvalues,f)
-                    if success and is(u[I.Cookie],"Model") and is(u[I.Outline],"Model")
-                        and u[I.Outline].Name==u[I.Cookie].Name.."Outline" and u[I.Player]==LP
-                        and u[I.Character]==LP.Character and is(u[I.Remote],"RemoteEvent")
-                        and type(u[I.Progress])=="number" and type(u[I.Total])=="number"
-                        and u[I.Total]>0 and u[I.Progress]>=0 and u[I.Progress]<=u[I.Total]
-                        and type(u[I.Allowance])=="number" and type(u[I.CrackFunction])=="function"
-                        and type(u[I.CloseLighter])=="function" and type(u[I.LighterGeneration])=="number" then
-                        local crack=debug.getupvalues(u[I.CrackFunction])
-                        -- A second closure validates the same outline, cookie, crack counter and remote.
-                        if crack[15]==u[I.Cookie] and crack[18]==u[I.Outline] and crack[10]==u[I.Remote]
-                            and crack[4]==u[I.Cracks] then
-                            return {Function=f,Connection=connection,Cookie=u[I.Cookie],Outline=u[I.Outline],
-                                Character=u[I.Character],Shape=u[I.Cookie].Name,BoundAt=os.clock(),
-                                Fear=is(crack[5],"NumberValue") and crack[5] or nil,AutoSubmitted=false}
+                    if success and type(u)=="table"then
+                        I=is(u[7],"Model")and live or legacy
+                        local target,reason=validate(u)
+                        if target then
+                            M.ScanReason=nil
+                            return {Function=f,Cookie=u[I.Cookie],Outline=u[I.Outline],
+                                Character=u[I.Character],Shape=u[I.Cookie].Name,AutoSubmitted=false}
                         end
+                        M.ScanReason=reason
+                    else
+                        M.ScanReason="D03: cannot read Dalgona frame"
                     end
                 end
             end
         end
     end
     function M:Step()
-        if not (enabled("auto") or enabled("lighter") or enabled("anticrack")) or not active() then
-            if self.Context or self.LighterSet then self:DropContext() end
+        if not enabled("auto") or not active() then
+            if self.Context then self:DropContext() end
             for _,c in pairs(self.Controllers) do if c.Enabled then c.Status="Waiting for Dalgona" end end
             return
         end
         if not valid(self.Context) then
             self:DropContext()
             if os.clock()<self.NextScan then return end
-            -- Bound executor introspection when only Auto-complete is running.
-            if enabled("auto") and not enabled("lighter") and not enabled("anticrack") then
+            -- Bound executor introspection while looking for a ready cookie.
+            if enabled("auto") then
                 local c=self.Controllers.auto
                 c.ScanAttempts=(c.ScanAttempts or 0)+1
                 if c.ScanAttempts>10 then
                     c:SetEnabled(false)
-                    c.Status="Stopped: native controller unavailable; retry during Dalgona"
+                    c.Status="Stopped: "..(self.ScanReason or "native controller unavailable")
                     return
                 end
             end
@@ -27930,39 +27917,26 @@ if not M or M.Destroyed then
         end
         local context=self.Context
         if not context then
-            for _,c in pairs(self.Controllers) do if c.Enabled then c.Status="Waiting for native cookie controller" end end
+            for _,c in pairs(self.Controllers) do if c.Enabled then c.Status="Waiting: "..(self.ScanReason or "native cookie controller")end end
             return
         end
-        -- Avoid repeatedly reading native state during the initial wait.
-        if enabled("auto") and not enabled("lighter") and not enabled("anticrack")
-            and os.clock()-context.BoundAt<.35 then return end
         local u=debug.getupvalues(context.Function)
-        if enabled("anticrack") then
-            if not context.GuardOwned then context.OriginalGuard=u[I.Guard];context.GuardOwned=true end
-            write(context,I.Guard,true)
-            if context.Fear and context.Fear.Value~=0 then context.Fear.Value=0 end
-            self.Controllers.anticrack.Status="Wrong-click protection · "..context.Shape
-        else releaseGuard(context) end
-        if enabled("lighter") then
-            if not self.LighterSet then
-                self.OriginalLighter=LP:GetAttribute("HasLighter");self.LighterSet=true
-                context.LighterOwned=not u[I.LighterReady] and self.OriginalLighter~=true
-                LP:SetAttribute("HasLighter",true)
-            end
-            self.Controllers.lighter.Status=u[I.LighterReady] and "Native lighter ready · hold to use" or "Enabling native lighter"
-        elseif self.LighterSet then releaseLighter(context) end
+        local target,reason=validate(u)
+        if not target or u[I.Cookie]~=context.Cookie or u[I.Outline]~=context.Outline then
+            error(reason or "D12: native cookie changed before submission",0)
+        end
         if enabled("auto") then
             local c=self.Controllers.auto
             local remaining=workspace:GetAttribute("CurrentGameTime")
             if u[I.Finishing] or u[I.Completed] then
                 c:SetEnabled(false)
                 c.Status=context.AutoSubmitted and "Native completion triggered · awaiting server result" or "Cookie already finished"
-            elseif type(remaining)=="number" and remaining<=0 then
+            elseif not finite(remaining)or remaining<=0 then
                 c:SetEnabled(false)
                 c.Status="Dalgona timer ended"
-            elseif not context.AutoSubmitted and os.clock()-context.BoundAt>=.35 then
+            elseif not context.AutoSubmitted then
                 -- The game's next frame performs its own Completed request, visuals and cleanup.
-                write(context,I.Progress,u[I.Total])
+                write(context,I.Progress,math.max(u[I.Progress],target))
                 context.AutoSubmitted=true;c.Requests+=1
                 -- Stop inspecting this closure before native UI teardown.
                 c:SetEnabled(false)
@@ -27981,16 +27955,17 @@ if not M or M.Destroyed then
         end
     end
     function M:SyncEngine()
-        local running=enabled("auto")or enabled("lighter")or enabled("anticrack")
+        local running=enabled("auto")
         if not running then
             if self.Connection then self.Connection:Disconnect();self.Connection=nil end
             elapsed=0
-            if self.Context or self.LighterSet then self:DropContext()end
+            if self.Context then self:DropContext()end
         elseif not self.Connection then
             elapsed=0;self.Connection=RunService.Heartbeat:Connect(onFrame)
         end
     end
     function M:Create(mode)
+        assert(mode=="auto","Only Dalgona autocomplete is supported")
         local key="__ALLEN_DALGONA_"..mode
         if self.Controllers[mode] then
             self.Controllers[mode]:SetEnabled(false)
@@ -28003,8 +27978,6 @@ if not M or M.Destroyed then
             if self.Enabled==value then return end
             self.Enabled=value
             if not self.Enabled then
-                if mode=="anticrack" then releaseGuard(M.Context) end
-                if mode=="lighter" then releaseLighter(M.Context) end
                 self.Status="Off"
             else self.Status="Waiting for Dalgona";self.ScanAttempts=0;M.NextScan=0 end
             M:SyncEngine()
@@ -30999,7 +30972,7 @@ do
             if feature.Id=="dalgonaauto"and (result.Requests or 0)>(q.Requests or 0)then
                 notify("Completion requested · waiting for the game","success")
             elseif result.Enabled then
-                notify("Working · "..tostring(result.Status or "Enabled"),"success")
+                notify(tostring(result.Status or "Started"),"info")
             else
                 hub:ReportFeatureError(feature,"ASH-START-001",result.Status or note or "Could not start")
             end
