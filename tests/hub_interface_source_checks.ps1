@@ -5,7 +5,7 @@ function Read-Source($path) {
 }
 $backend = Read-Source 'allen_scripts_backend.lua'
 if ($backend.Contains('features=inkFeatures')) { throw 'Ink Game is still restricted to Auto Dash' }
-foreach ($id in @('dodge','inkrlgl','dalgonaauto','glassreveal','staresp','inkqte','inktug')) {
+foreach ($id in @('dodge','dalgonaauto','glassreveal','staresp','inkqte','inktug')) {
     if (-not $backend.Contains('Id="' + $id + '"')) { throw "Restored feature missing: $id" }
 }
 if (-not $backend.Contains('while not hub.Destroyed and not hub.Interface do')) {
@@ -37,3 +37,12 @@ foreach ($path in @('services/presence/worker.mjs','services/presence/core.mjs',
     if (Test-Path (Join-Path $root $path)) { throw "Retired presence file remains: $path" }
 }
 Write-Output 'PASS: retired presence service and UI files removed.'
+foreach ($file in @('allen_scripts_backend.lua','allen_scripts_runtime.lua','ui/allen_gui2222_adapter.lua')) {
+    if ((Read-Source $file) -match 'RLGL|inkrlgl|inkinjuries|RemoveInjuries|RedLightGreenLight|Red Light') {
+        throw "Retired round integration remains: $file"
+    }
+}
+foreach ($path in @('ink_red_light_green_light.lua','ink_remove_injuries.lua')) {
+    if (Test-Path (Join-Path $root $path)) { throw "Retired round file remains: $path" }
+}
+Write-Output 'PASS: retired round features, page, bundled code, runtime replacements, and standalone files removed.'
